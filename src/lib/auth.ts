@@ -19,8 +19,13 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
 
-        const utilisateur = await prisma.utilisateur.findUnique({
-          where: { email: credentials.email },
+        // Insensible à la casse : une personne qui tape son email en
+        // minuscules ne doit pas échouer à se connecter simplement parce
+        // que son compte a été créé avec une majuscule (ex. import depuis
+        // une liste d'établissement). findUnique n'accepte pas `mode`
+        // directement sur un champ @unique, d'où findFirst ici.
+        const utilisateur = await prisma.utilisateur.findFirst({
+          where: { email: { equals: credentials.email, mode: "insensitive" } },
         });
         if (!utilisateur) return null;
 

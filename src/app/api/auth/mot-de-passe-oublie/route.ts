@@ -13,7 +13,10 @@ const bodySchema = z.object({ email: z.string().email() });
 export async function POST(req: Request) {
   const { email } = bodySchema.parse(await req.json());
 
-  const utilisateur = await prisma.utilisateur.findUnique({ where: { email } });
+  // Insensible à la casse, comme la connexion (voir authorize() dans
+  // auth.ts) : même raison, un compte créé avec une majuscule ne doit pas
+  // échouer à retrouver son email tapé en minuscules.
+  const utilisateur = await prisma.utilisateur.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
   if (utilisateur) {
     const token = genererToken();
     await prisma.$transaction([
