@@ -19,8 +19,19 @@ async function main() {
   });
 
   console.log(`${comptes.length} compte(s) jamais connecté(s) :\n`);
-  for (const c of comptes) {
-    console.log(`  ${c.prenom} ${c.nom} <${c.email}> — rôles=${c.roles.join(",")}`);
+
+  // Une section par rôle — un compte à double rôle (ex. khôlleur ET
+  // référent) apparaît dans chacune des sections concernées, pas une seule
+  // fois, pour qu'aucune de ses casquettes ne passe inaperçue.
+  const ORDRE_ROLES = ["ADMIN", "PROFESSEUR_REFERENT", "KHOLLEUR", "ELEVE"];
+  for (const role of ORDRE_ROLES) {
+    const comptesDuRole = comptes.filter((c) => c.roles.includes(role));
+    if (comptesDuRole.length === 0) continue;
+    console.log(`${role} (${comptesDuRole.length}) :`);
+    for (const c of comptesDuRole) {
+      console.log(`  ${c.prenom} ${c.nom} <${c.email}>`);
+    }
+    console.log("");
   }
 }
 
