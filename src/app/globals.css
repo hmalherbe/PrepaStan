@@ -53,6 +53,42 @@
   --ombre-carte: none;
 }
 
+/* Troisième habillage, plus vif : même mécanisme que "classique" ci-dessus
+   (uniquement des variables, aucune règle à dupliquer ailleurs), basculé
+   par le même ThemeSwitcher.tsx. Teinte principale rose/corail vive plutôt
+   que le violet ou le bleu des deux autres habillages, pour une identité
+   nettement différente plutôt qu'une simple variation de nuance. */
+[data-theme="colore"] {
+  --couleur-fond: #fff0f6;
+  --couleur-texte: #3b1f2b;
+  --couleur-texte-discret: #96647a;
+  --couleur-bordure: #ffd1e1;
+  --couleur-primaire: #ef4d78;
+  --couleur-primaire-fonce: #d62e5c;
+  --couleur-succes: #0ca678;
+  --couleur-attente: #f08c00;
+  --couleur-erreur: #e03131;
+  --couleur-export: #ae3ec9;
+  --couleur-export-fonce: #862e9c;
+  --couleur-surface: #ffffff;
+  --couleur-surface-alt: #fff5f9;
+  --couleur-accent-fond: #ffe3ec;
+  --echelle-espacement: 1.6;
+  --rayon: 18px;
+  --rayon-bouton: 999px;
+  --rayon-champ: 10px;
+  --ombre-carte: 0 1px 2px rgba(214, 46, 92, 0.08), 0 14px 30px -16px rgba(239, 77, 120, 0.4);
+}
+
+/* Fond en dégradé doux (plutôt qu'une teinte plate) : seule exception à la
+   règle "uniquement des variables" ci-dessus, pour que cet habillage se
+   distingue vraiment au premier coup d'œil plutôt que de n'être qu'une
+   palette de couleurs différente avec la même mise en page plate. */
+[data-theme="colore"] body {
+  background: linear-gradient(160deg, #fff0f6 0%, #fff7f0 50%, #f3f0ff 100%);
+  background-attachment: fixed;
+}
+
 * {
   box-sizing: border-box;
 }
