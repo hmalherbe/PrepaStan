@@ -14,17 +14,23 @@ export async function GET() {
     where: { utilisateurId },
   });
 
-  const sessions = await prisma.sessionKholle.findMany({
-    where: {
-      OR: referents.map((r) => ({ classeId: r.classeId, disciplineId: r.disciplineId })),
-    },
-    include: {
-      classe: true,
-      discipline: true,
-      creneaux: { select: { kholleurId: true }, distinct: ["kholleurId"] },
-      validationReferent: true,
-    },
-  });
+  // Un OR vide (aucune ligne ProfesseurReferent) ne filtre rien pour
+  // Prisma — matcherait alors toutes les sessions, pas aucune (voir le même
+  // garde-fou dans /referent/sessions/page.tsx).
+  const sessions =
+    referents.length === 0
+      ? []
+      : await prisma.sessionKholle.findMany({
+          where: {
+            OR: referents.map((r) => ({ classeId: r.classeId, disciplineId: r.disciplineId })),
+          },
+          include: {
+            classe: true,
+            discipline: true,
+            creneaux: { select: { kholleurId: true }, distinct: ["kholleurId"] },
+            validationReferent: true,
+          },
+        });
 
   return NextResponse.json(sessions);
 }

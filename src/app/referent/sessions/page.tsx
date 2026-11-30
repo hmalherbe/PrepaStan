@@ -10,25 +10,32 @@ export default async function ReferentSessionsPage() {
     where: { utilisateurId: session.user.id },
   });
 
-  const sessions = await prisma.sessionKholle.findMany({
-    where: {
-      // statut PLANIFICATION = planning généré mais pas encore publié (voir
-      // /api/admin/planification/[classeId]/[semaine]/publier) : jamais
-      // diffusé aux référents avant ce moment-là, même pour leur(s)
-      // discipline(s).
-      AND: [
-        { OR: referents.map((r) => ({ classeId: r.classeId, disciplineId: r.disciplineId })) },
-        { statut: { not: "PLANIFICATION" } },
-      ],
-    },
-    include: {
-      classe: true,
-      discipline: true,
-      creneaux: { select: { kholleurId: true }, distinct: ["kholleurId"] },
-      validationReferent: true,
-    },
-    orderBy: [{ semaine: "desc" }],
-  });
+  // Un OR vide (aucune ligne ProfesseurReferent pour cette personne) ne
+  // filtre rien du tout pour Prisma — la requête matcherait alors TOUTES
+  // les sessions de TOUTES les classes/disciplines, pas aucune. Court-
+  // circuite donc explicitement plutôt que de laisser passer ce cas.
+  const sessions =
+    referents.length === 0
+      ? []
+      : await prisma.sessionKholle.findMany({
+          where: {
+            // statut PLANIFICATION = planning généré mais pas encore publié
+            // (voir /api/admin/planification/[classeId]/[semaine]/publier) :
+            // jamais diffusé aux référents avant ce moment-là, même pour
+            // leur(s) discipline(s).
+            AND: [
+              { OR: referents.map((r) => ({ classeId: r.classeId, disciplineId: r.disciplineId })) },
+              { statut: { not: "PLANIFICATION" } },
+            ],
+          },
+          include: {
+            classe: true,
+            discipline: true,
+            creneaux: { select: { kholleurId: true }, distinct: ["kholleurId"] },
+            validationReferent: true,
+          },
+          orderBy: [{ semaine: "desc" }],
+        });
 
   const sessionIds = sessions.map((s) => s.id);
   const validationsGrilles = await prisma.validationGrille.findMany({
