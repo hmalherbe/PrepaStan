@@ -378,6 +378,12 @@ export default async function GuidePage() {
           passe.
         </p>
         <p>
+          En cas d&apos;échec de connexion, le message affiché distingue désormais <strong>« Aucun compte avec
+          cet email »</strong> (l&apos;adresse saisie ne correspond à aucun compte — vérifier sa casse exacte dans
+          l&apos;écran Étudiants/Enseignants) de <strong>« Mot de passe incorrect »</strong> (le compte existe bien).
+          La recherche d&apos;email est insensible à la casse (majuscules/minuscules n&apos;ont pas d&apos;importance).
+        </p>
+        <p>
           Pour renvoyer ce même email d&apos;activation à un compte déjà existant (ex. une personne qui
           n&apos;a jamais fini sa première connexion, ou pour communiquer les accès à plusieurs personnes
           d&apos;un coup), utilisez l&apos;écran <strong>Envoi des identifiants</strong> : il liste tous les

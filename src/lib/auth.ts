@@ -6,6 +6,33 @@ import { NextResponse } from "next/server";
 import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
+export type RaisonEchecConnexion = "email_inconnu" | "mot_de_passe_incorrect" | "ok";
+
+// Distingue "aucun compte avec cet email" de "mot de passe incorrect" —
+// utilisé par authorize() ci-dessous (pour établir la session) ET par
+// /api/auth/raison-echec-connexion (pour affiner le message affiché sur
+// l'écran de connexion après un échec, voir ce choix explicite qui accepte
+// le risque mineur d'énumération de comptes en échange d'un message plus
+// clair). Insensible à la casse de l'email, comme partout ailleurs dans
+// l'appli (voir les imports admin).
+export async function verifierIdentifiants(
+  email: string,
+  motDePasse: string
+): Promise<
+  | { raison: "email_inconnu" | "mot_de_passe_incorrect" }
+  | { raison: "ok"; utilisateur: { id: string; email: string; nom: string; prenom: string; roles: Role[] } }
+> {
+  const utilisateur = await prisma.utilisateur.findFirst({
+    where: { email: { equals: email, mode: "insensitive" } },
+  });
+  if (!utilisateur) return { raison: "email_inconnu" };
+
+  const motDePasseValide = await bcrypt.compare(motDePasse, utilisateur.password);
+  if (!motDePasseValide) return { raison: "mot_de_passe_incorrect" };
+
+  return { raison: "ok", utilisateur };
+}
+
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
   pages: { signIn: "/login" },
@@ -19,18 +46,9 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
 
-        // Insensible à la casse : une personne qui tape son email en
-        // minuscules ne doit pas échouer à se connecter simplement parce
-        // que son compte a été créé avec une majuscule (ex. import depuis
-        // une liste d'établissement). findUnique n'accepte pas `mode`
-        // directement sur un champ @unique, d'où findFirst ici.
-        const utilisateur = await prisma.utilisateur.findFirst({
-          where: { email: { equals: credentials.email, mode: "insensitive" } },
-        });
-        if (!utilisateur) return null;
-
-        const motDePasseValide = await bcrypt.compare(credentials.password, utilisateur.password);
-        if (!motDePasseValide) return null;
+        const resultat = await verifierIdentifiants(credentials.email, credentials.password);
+        if (resultat.raison !== "ok") return null;
+        const { utilisateur } = resultat;
 
         // Ne bloque jamais la connexion pour un souci d'écriture de ce
         // champ purement informatif (voir son commentaire dans schema.prisma).
@@ -38,13 +56,7 @@ export const authOptions: NextAuthOptions = {
           .update({ where: { id: utilisateur.id }, data: { derniereConnexion: new Date() } })
           .catch((err) => console.error("Échec de la mise à jour de derniereConnexion :", err));
 
-        return {
-          id: utilisateur.id,
-          email: utilisateur.email,
-          nom: utilisateur.nom,
-          prenom: utilisateur.prenom,
-          roles: utilisateur.roles,
-        };
+        return utilisateur;
       },
     }),
   ],

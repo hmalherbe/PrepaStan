@@ -19,6 +19,28 @@ function redirectionPourRoles(roles: string[] | undefined): string {
   return trouve?.[1] ?? "/";
 }
 
+// Appelé uniquement après l'échec de signIn() ci-dessous, pour afficher un
+// message précis plutôt que le message générique "CredentialsSignin" de
+// NextAuth — jamais utilisé pour se connecter (voir
+// /api/auth/raison-echec-connexion). Si cet appel échoue à son tour (souci
+// réseau), retombe sur le message générique plutôt que de bloquer l'affichage
+// d'une erreur.
+async function messageEchecConnexion(email: string, password: string): Promise<string> {
+  try {
+    const res = await fetch("/api/auth/raison-echec-connexion", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    const { raison } = await res.json();
+    if (raison === "email_inconnu") return "Aucun compte avec cet email.";
+    if (raison === "mot_de_passe_incorrect") return "Mot de passe incorrect.";
+  } catch {
+    // ignoré, retombe sur le message générique ci-dessous
+  }
+  return "Email ou mot de passe incorrect.";
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -33,11 +55,12 @@ export default function LoginPage() {
 
     const result = await signIn("credentials", { email, password, redirect: false });
 
-    setEnCours(false);
     if (!result || result.error) {
-      setErreur("Email ou mot de passe incorrect.");
+      setEnCours(false);
+      setErreur(await messageEchecConnexion(email, password));
       return;
     }
+    setEnCours(false);
 
     const session = await fetch("/api/auth/session").then((r) => r.json());
     router.push(redirectionPourRoles(session?.user?.roles));
