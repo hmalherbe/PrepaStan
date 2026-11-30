@@ -40,7 +40,10 @@ export async function POST(req: Request) {
   const { email, profil } = bodySchema.parse(await req.json());
 
   const admin = await prisma.utilisateur.findUniqueOrThrow({ where: { id: session.user.id } });
-  const cible = await prisma.utilisateur.findUnique({ where: { email } });
+  // Insensible à la casse, comme la connexion (voir authorize() dans
+  // auth.ts) : l'admin ne connaît pas forcément la casse exacte de l'email
+  // stocké.
+  const cible = await prisma.utilisateur.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
   if (!cible) {
     return NextResponse.json({ error: "Aucun compte avec cet email" }, { status: 404 });
   }

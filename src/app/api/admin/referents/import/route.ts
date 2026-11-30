@@ -75,7 +75,12 @@ export async function POST(req: Request) {
       continue;
     }
 
-    const compteExistantParEmail = await prisma.utilisateur.findUnique({ where: { email } });
+    // Insensible à la casse (voir authorize() dans auth.ts) : un email
+    // différant seulement par la casse doit être reconnu comme le même
+    // compte, pas créer un doublon.
+    const compteExistantParEmail = await prisma.utilisateur.findFirst({
+      where: { email: { equals: email, mode: "insensitive" } },
+    });
     if (compteExistantParEmail && !memePersonne(compteExistantParEmail.nom, compteExistantParEmail.prenom, nom, prenom)) {
       erreurs.push({
         ligne: numeroLigne,
@@ -97,7 +102,7 @@ export async function POST(req: Request) {
       create: { classeId: classe.id, disciplineId: discipline.id },
     });
 
-    const existantCompte = await prisma.utilisateur.findUnique({ where: { email } });
+    const existantCompte = await prisma.utilisateur.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
     let utilisateurId: string;
     if (existantCompte) {
       utilisateurId = existantCompte.id;

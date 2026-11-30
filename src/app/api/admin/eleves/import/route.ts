@@ -97,7 +97,12 @@ export async function POST(req: Request) {
 
     let utilisateurId: string | undefined;
     if (l.email) {
-      const existantCompte = await prisma.utilisateur.findUnique({ where: { email: l.email } });
+      // Insensible à la casse (voir authorize() dans auth.ts) : un email
+      // différant seulement par la casse doit être reconnu comme le même
+      // compte, pas créer un doublon.
+      const existantCompte = await prisma.utilisateur.findFirst({
+        where: { email: { equals: l.email, mode: "insensitive" } },
+      });
       if (existantCompte) {
         utilisateurId = existantCompte.id;
         if (!existantCompte.roles.includes("ELEVE")) {

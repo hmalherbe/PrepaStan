@@ -66,7 +66,12 @@ export async function POST(req: Request) {
   }
 
   if (!body.utilisateurId) {
-    const existantParEmail = await prisma.utilisateur.findUnique({ where: { email: body.email! } });
+    // Insensible à la casse (voir authorize() dans auth.ts) : un email
+    // différant seulement par la casse doit être reconnu comme le même
+    // compte, pas créer un doublon.
+    const existantParEmail = await prisma.utilisateur.findFirst({
+      where: { email: { equals: body.email!, mode: "insensitive" } },
+    });
     if (existantParEmail && !memePersonne(existantParEmail.nom, existantParEmail.prenom, body.nom!, body.prenom!)) {
       return NextResponse.json(
         { error: messageEmailDejaPrisParAutrePersonne(existantParEmail.nom, existantParEmail.prenom) },
@@ -106,7 +111,9 @@ export async function POST(req: Request) {
         // ajoute simplement le rôle PROFESSEUR_REFERENT à ce compte au lieu
         // d'échouer : une même personne peut cumuler les deux rôles sous un
         // seul login.
-        const existant = await tx.utilisateur.findUnique({ where: { email: body.email! } });
+        const existant = await tx.utilisateur.findFirst({
+          where: { email: { equals: body.email!, mode: "insensitive" } },
+        });
         if (existant) {
           utilisateurId = existant.id;
           if (!existant.roles.includes("PROFESSEUR_REFERENT")) {
