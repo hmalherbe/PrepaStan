@@ -506,8 +506,16 @@ model EchecEnvoiEmail {
   contexte     String?
   erreur       String
   dateEnvoi    DateTime @default(now())
+  // Garde-fou "déjà alerté" (voir alerterEchecsEnvoiEnAttente dans
+  // src/lib/alertesAdmin.ts) : une alerte admin groupée part dès qu'un échec
+  // non encore alerté existe (vérifié toutes les 15 min, voir
+  // instrumentation.ts), sans jamais ré-alerter deux fois sur le même échec.
+  // Ne marque ce champ que si l'envoi de l'alerte elle-même a réussi, même
+  // principe que RappelJourMemeEnvoye dans rappelsNotation.ts.
+  alerteEnvoyee Boolean @default(false)
 
   @@index([dateEnvoi])
+  @@index([alerteEnvoyee])
 }
 
 // Garde-fou (un seul envoi par semaine), même principe que

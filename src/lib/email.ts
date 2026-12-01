@@ -24,6 +24,19 @@ const REPONDRE_A = process.env.EMAIL_REPLY_TO;
 // comme Reply-To ci-dessus).
 const DESTINATAIRE_RESUME_HEBDO = process.env.EMAIL_RESUME_HEBDO ?? "orgad1@stanislas-nice.com";
 
+// Destinataire(s) de l'alerte "échec d'envoi détecté" (voir
+// envoyerEmailAlerteEchecsEnvoi plus bas) — une ou plusieurs adresses
+// séparées par une virgule. Volontairement distincte de
+// DESTINATAIRE_RESUME_HEBDO ci-dessus (public différent : celui-ci est
+// pensé pour un administrateur technique de l'appli, pas forcément la même
+// personne que le suivi hebdomadaire). Par défaut, à défaut de variable
+// dédiée, repart sur la même adresse que le résumé hebdomadaire plutôt que
+// de ne jamais alerter personne.
+const DESTINATAIRES_ALERTE_ADMIN = (process.env.EMAIL_ALERTE_ADMIN ?? DESTINATAIRE_RESUME_HEBDO)
+  .split(",")
+  .map((adresse) => adresse.trim())
+  .filter(Boolean);
+
 // Même variable que /api/auth/mot-de-passe-oublie et activationCompte.ts
 // pour construire un lien absolu — mais sans repli sur l'URL de la requête
 // ici (les fonctions ci-dessous n'ont pas accès à `req`, voir leurs appelants
@@ -84,12 +97,19 @@ async function envoyerViaBrevo({
   subject,
   html,
 }: {
-  destinataire: string;
+  destinataire: string | string[];
   subject: string;
   html: string;
 }): Promise<void> {
   const parametres = await prisma.parametresApplication.findUnique({ where: { id: "singleton" } });
   const modeTest = parametres?.modeTestEmail && parametres.emailModeTest;
+
+  // destinataire accepte aussi un tableau (ex. alerte admin envoyée à
+  // plusieurs adresses à la fois) — toujours un seul appel Brevo, jamais une
+  // boucle d'appels séparés, pour ne pas multiplier inutilement le débit
+  // réservé ci-dessus ni les risques d'échec partiel entre destinataires.
+  const destinataires = Array.isArray(destinataire) ? destinataire : [destinataire];
+  const libelleDestinataires = destinataires.join(", ");
 
   await reserverCreneauEnvoi();
   const reponse = await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -101,9 +121,11 @@ async function envoyerViaBrevo({
     },
     body: JSON.stringify({
       sender: analyserExpediteur(EXPEDITEUR),
-      to: [{ email: modeTest ? parametres!.emailModeTest! : destinataire }],
+      to: modeTest
+        ? [{ email: parametres!.emailModeTest! }]
+        : destinataires.map((email) => ({ email })),
       ...(REPONDRE_A ? { replyTo: { email: REPONDRE_A } } : {}),
-      subject: modeTest ? `[TEST — destinataire réel : ${destinataire}] ${subject}` : subject,
+      subject: modeTest ? `[TEST — destinataire réel : ${libelleDestinataires}] ${subject}` : subject,
       htmlContent: html,
     }),
   });
@@ -652,5 +674,61 @@ export async function envoyerEmailResumeHebdomadaire({
     });
   } catch (err) {
     await enregistrerEchecEnvoi({ type: "resume_hebdomadaire", destinataire: DESTINATAIRE_RESUME_HEBDO, erreur: err });
+  }
+}
+
+export type EchecEnvoiPourAlerte = {
+  type: string;
+  destinataire: string;
+  contexte: string | null;
+  erreur: string;
+  dateEnvoi: Date;
+};
+
+// Alerte groupée envoyée dès qu'un échec d'envoi (n'importe quel type :
+// convocation, invitation du jour même, rappel référent...) n'a encore
+// jamais été alerté (voir alerterEchecsEnvoiEnAttente dans
+// src/lib/alertesAdmin.ts) — contrairement au résumé hebdomadaire ci-dessus
+// qui ne fait que compter les échecs de la semaine sans détail, celle-ci
+// liste chaque échec individuellement et part en quasi temps réel (au
+// prochain passage de la vérification périodique, toutes les 15 min), pas
+// seulement le lundi matin. Ne journalise volontairement PAS un éventuel
+// échec de l'alerte elle-même dans EchecEnvoiEmail (risque de boucle
+// d'alertes sur des alertes) : un simple log console suffit, et l'appelant
+// retente au contrôle périodique suivant tant que ces échecs restent non
+// alertés.
+export async function envoyerEmailAlerteEchecsEnvoi({
+  echecs,
+}: {
+  echecs: EchecEnvoiPourAlerte[];
+}): Promise<boolean> {
+  if (!BREVO_API_KEY) {
+    console.warn("BREVO_API_KEY non configuré : alerte d'échecs d'envoi non envoyée");
+    return false;
+  }
+
+  const lignes = echecs
+    .map(
+      (e) =>
+        `<li>${e.dateEnvoi.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} — ` +
+        `<strong>${e.type}</strong> — ${e.destinataire}${e.contexte ? ` [${e.contexte}]` : ""} — ${e.erreur}</li>`
+    )
+    .join("");
+
+  try {
+    await envoyerViaBrevo({
+      destinataire: DESTINATAIRES_ALERTE_ADMIN,
+      subject: `PrepaStan — ${echecs.length} échec(s) d'envoi d'email détecté(s)`,
+      html: `
+        <p>Bonjour,</p>
+        <p>${echecs.length} échec(s) d'envoi d'email ont été détectés sur PrepaStan :</p>
+        <ul>${lignes}</ul>
+        <p>Connectez-vous à ${LIEN_PREPASTAN} (écran Suivi) pour le détail.</p>
+      `,
+    });
+    return true;
+  } catch (err) {
+    console.error("Échec de l'envoi de l'alerte d'échecs d'envoi :", err);
+    return false;
   }
 }

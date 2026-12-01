@@ -1,9 +1,9 @@
 // Hook de démarrage du serveur Next.js (exécuté une fois au lancement du
 // processus, y compris en build "standalone" — voir Dockerfile). Sert ici à
 // planifier la vérification périodique de l'invitation du jour même
-// (kholleurs), du rappel de validation (référents) et du résumé
-// hebdomadaire, sans avoir à ajouter un service de cron séparé au
-// docker-compose de production.
+// (kholleurs), du rappel de validation (référents), du résumé hebdomadaire
+// et de l'alerte admin en cas d'échec d'envoi, sans avoir à ajouter un
+// service de cron séparé au docker-compose de production.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
@@ -11,6 +11,7 @@ export async function register() {
     "@/lib/rappelsNotation"
   );
   const { envoyerResumeHebdomadaireSiNecessaire } = await import("@/lib/resumeHebdomadaire");
+  const { alerterEchecsEnvoiEnAttente } = await import("@/lib/alertesAdmin");
 
   // 15 min : assez fin pour détecter le passage de 9h (heure de Paris, voir
   // envoyerInvitationsJourMemeEnAttente) sans attendre inutilement — ce
@@ -23,8 +24,9 @@ export async function register() {
   // (délai configurable dans Paramètres, au plus un envoi par session).
   const INTERVALLE_MS = 15 * 60 * 1000;
 
-  // Trois try/catch séparés : un échec sur l'un des rappels (ex. erreur base
-  // de données ponctuelle) ne doit jamais empêcher les autres de tourner.
+  // Quatre try/catch séparés : un échec sur l'une des vérifications (ex.
+  // erreur base de données ponctuelle) ne doit jamais empêcher les autres de
+  // tourner.
   async function verifier() {
     try {
       const { envoyes } = await envoyerInvitationsJourMemeEnAttente();
@@ -51,6 +53,15 @@ export async function register() {
       }
     } catch (err) {
       console.error("[resume-hebdomadaire] échec de la vérification :", err);
+    }
+
+    try {
+      const { alertes } = await alerterEchecsEnvoiEnAttente();
+      if (alertes > 0) {
+        console.log(`[alertes-admin] ${alertes} échec(s) d'envoi alerté(s) à l'administrateur`);
+      }
+    } catch (err) {
+      console.error("[alertes-admin] échec de la vérification :", err);
     }
   }
 
