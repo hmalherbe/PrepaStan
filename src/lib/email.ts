@@ -358,7 +358,11 @@ export async function envoyerEmailActivationCompte({
 // Notifie un professeur référent que tous les kholleurs de sa session ont
 // validé leur grille de notation : il peut désormais valider la session à
 // son tour (voir /api/kholleur/sessions/[sessionId]/valider, qui détecte ce
-// moment). N'échoue jamais bruyamment, comme les autres emails ci-dessus.
+// moment). N'échoue jamais bruyamment (jamais de throw), mais renvoie false
+// en cas d'échec — utilisé par le rappel périodique (rappelsNotation.ts),
+// qui doit savoir si l'envoi a réellement eu lieu avant de marquer "déjà
+// envoyé" (RappelValidationReferentEnvoye), sans quoi un échec ponctuel
+// empêcherait définitivement toute nouvelle tentative pour ce référent.
 export async function envoyerEmailGrillesValidees({
   destinataire,
   nomReferent,
@@ -375,10 +379,10 @@ export async function envoyerEmailGrillesValidees({
   disciplineNom: string;
   semaine: number;
   corpsPersonnalise?: string | null;
-}): Promise<void> {
+}): Promise<boolean> {
   if (!BREVO_API_KEY) {
     console.warn(`BREVO_API_KEY non configuré : email de grilles validées non envoyé à ${destinataire}`);
-    return;
+    return false;
   }
 
   const corps = resoudreCorps(corpsPersonnalise, MODELES_EMAIL_PAR_DEFAUT.REFERENT, {
@@ -396,6 +400,7 @@ export async function envoyerEmailGrillesValidees({
         <p>Connectez-vous à ${LIEN_PREPASTAN} pour valider la session.</p>
       `,
     });
+    return true;
   } catch (err) {
     await enregistrerEchecEnvoi({
       type: "grilles_validees",
@@ -403,6 +408,7 @@ export async function envoyerEmailGrillesValidees({
       contexte: `${disciplineNom}, ${classeNom} semaine ${semaine}`,
       erreur: err,
     });
+    return false;
   }
 }
 
@@ -541,8 +547,12 @@ export async function envoyerEmailConvocationKholle({
 // jour (voir envoyerInvitationsJourMemeEnAttente dans
 // src/lib/rappelsNotation.ts), listant toutes ses khôlles du jour — qu'il
 // khôlle une seule fois ou plusieurs fois dans la journée, sur une ou
-// plusieurs disciplines/classes. N'échoue jamais bruyamment, comme
-// envoyerEmailPublicationPlanning ci-dessus.
+// plusieurs disciplines/classes. N'échoue jamais bruyamment (jamais de
+// throw), mais renvoie false en cas d'échec — contrairement à
+// envoyerEmailPublicationPlanning ci-dessus, l'appelant doit savoir si
+// l'envoi a réellement eu lieu avant de marquer "déjà envoyé aujourd'hui"
+// (RappelJourMemeEnvoye), sans quoi un échec ponctuel empêcherait
+// définitivement toute nouvelle tentative ce jour-là.
 export async function envoyerEmailInvitationNotationJourMeme({
   destinataire,
   nomKholleur,
@@ -551,10 +561,10 @@ export async function envoyerEmailInvitationNotationJourMeme({
   destinataire: string;
   nomKholleur: string;
   creneaux: CreneauEmail[];
-}): Promise<void> {
+}): Promise<boolean> {
   if (!BREVO_API_KEY) {
     console.warn(`BREVO_API_KEY non configuré : email d'invitation (jour même) non envoyé à ${destinataire}`);
-    return;
+    return false;
   }
 
   const lignes = creneaux
@@ -583,8 +593,10 @@ export async function envoyerEmailInvitationNotationJourMeme({
         <p>Pensez à saisir les notes et appréciations sur ${LIEN_PREPASTAN} une fois chaque khôlle terminée.</p>
       `,
     });
+    return true;
   } catch (err) {
     await enregistrerEchecEnvoi({ type: "invitation_jour_meme", destinataire, erreur: err });
+    return false;
   }
 }
 

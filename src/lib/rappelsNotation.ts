@@ -50,7 +50,7 @@ export async function envoyerInvitationsJourMemeEnAttente(): Promise<{ envoyes: 
     });
     if (dejaEnvoye) continue; // déjà envoyé aujourd'hui
 
-    await envoyerEmailInvitationNotationJourMeme({
+    const envoye = await envoyerEmailInvitationNotationJourMeme({
       destinataire: liste[0].kholleur.email,
       nomKholleur: `${liste[0].kholleur.prenom} ${liste[0].kholleur.nom}`,
       creneaux: liste.map((c) => ({
@@ -62,6 +62,12 @@ export async function envoyerInvitationsJourMemeEnAttente(): Promise<{ envoyes: 
         eleves: c.passages.map((p) => `${p.eleve.prenom} ${p.eleve.nom}`),
       })),
     });
+    // Ne marque "déjà envoyé aujourd'hui" qu'en cas de succès réel : sinon
+    // un échec ponctuel (Brevo indisponible, quota dépassé...) empêcherait
+    // définitivement toute nouvelle tentative pour ce kholleur aujourd'hui,
+    // la prochaine vérification périodique (15 min, voir instrumentation.ts)
+    // le trouvant déjà "envoyé" à tort.
+    if (!envoye) continue;
     await prisma.rappelJourMemeEnvoye.create({ data: { kholleurId, date: aujourdhui } });
     envoyes++;
   }
@@ -132,7 +138,7 @@ export async function envoyerRappelsValidationReferentEnAttente(): Promise<{ env
       });
       if (dejaEnvoye) continue; // déjà relancé une fois pour cette session
 
-      await envoyerEmailGrillesValidees({
+      const envoye = await envoyerEmailGrillesValidees({
         destinataire: referent.utilisateur.email,
         nomReferent: referent.utilisateur.nom,
         prenomReferent: referent.utilisateur.prenom,
@@ -141,6 +147,10 @@ export async function envoyerRappelsValidationReferentEnAttente(): Promise<{ env
         semaine: session.semaine,
         corpsPersonnalise: parametres?.modeleEmailReferent,
       });
+      // Ne marque "déjà relancé" qu'en cas de succès réel — même raison que
+      // pour le rappel kholleur ci-dessus : sinon un échec ponctuel bloque
+      // définitivement toute relance pour ce référent sur cette session.
+      if (!envoye) continue;
       await prisma.rappelValidationReferentEnvoye.create({
         data: { sessionKholleId: session.id, referentId: referent.utilisateurId },
       });
