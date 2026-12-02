@@ -37,6 +37,18 @@ const DESTINATAIRES_ALERTE_ADMIN = (process.env.EMAIL_ALERTE_ADMIN ?? DESTINATAI
   .map((adresse) => adresse.trim())
   .filter(Boolean);
 
+// Destinataire(s) de la notification "invitation du jour même envoyée à tel
+// khôlleur" (voir envoyerNotificationInvitationJourMemeEnvoyee plus bas) —
+// suivi opérationnel demandé explicitement sur une adresse précise, donc
+// une variable dédiée plutôt qu'un repli sur DESTINATAIRES_ALERTE_ADMIN
+// (public potentiellement différent : pas forcément pertinent pour
+// orgad1@stanislas-nice.com). Vide par défaut : aucune notification tant
+// que la variable n'est pas positionnée explicitement.
+const DESTINATAIRES_NOTIF_INVITATION_JOUR_MEME = (process.env.EMAIL_NOTIF_INVITATION_JOUR_MEME ?? "")
+  .split(",")
+  .map((adresse) => adresse.trim())
+  .filter(Boolean);
+
 // Même variable que /api/auth/mot-de-passe-oublie et activationCompte.ts
 // pour construire un lien absolu — mais sans repli sur l'URL de la requête
 // ici (les fonctions ci-dessous n'ont pas accès à `req`, voir leurs appelants
@@ -730,5 +742,46 @@ export async function envoyerEmailAlerteEchecsEnvoi({
   } catch (err) {
     console.error("Échec de l'envoi de l'alerte d'échecs d'envoi :", err);
     return false;
+  }
+}
+
+// Notification de suivi (pas une alerte d'échec) : informe, à chaque
+// invitation du jour même réellement envoyée à un kholleur (voir
+// envoyerInvitationsJourMemeEnAttente dans rappelsNotation.ts), qui vient
+// de la recevoir et pour combien de créneaux — demandé explicitement pour
+// suivre au fil de l'eau que ces emails partent bien. Fire-and-forget
+// volontaire (comme envoyerEmailPublicationPlanning et consorts) : un échec
+// de CETTE notification ne doit jamais faire paraître l'invitation
+// elle-même en échec, qui a déjà réussi à ce stade — simple log en cas de
+// problème, jamais remonté à l'appelant. N'envoie rien si
+// EMAIL_NOTIF_INVITATION_JOUR_MEME n'est pas configurée (fonctionnalité
+// désactivée par défaut).
+export async function envoyerNotificationInvitationJourMemeEnvoyee({
+  kholleurNom,
+  kholleurPrenom,
+  kholleurEmail,
+  nbCreneaux,
+}: {
+  kholleurNom: string;
+  kholleurPrenom: string;
+  kholleurEmail: string;
+  nbCreneaux: number;
+}): Promise<void> {
+  if (!BREVO_API_KEY || DESTINATAIRES_NOTIF_INVITATION_JOUR_MEME.length === 0) return;
+
+  try {
+    await envoyerViaBrevo({
+      destinataire: DESTINATAIRES_NOTIF_INVITATION_JOUR_MEME,
+      subject: `PrepaStan — invitation du jour envoyée à ${kholleurPrenom} ${kholleurNom}`,
+      html: `
+        <p>
+          L'email "Vous khôllez aujourd'hui" vient d'être envoyé à
+          <strong>${kholleurPrenom} ${kholleurNom}</strong> (${kholleurEmail}),
+          pour ${nbCreneaux} créneau(x) aujourd'hui.
+        </p>
+      `,
+    });
+  } catch (err) {
+    console.error(`Échec de la notification de suivi (invitation jour même envoyée à ${kholleurEmail}) :`, err);
   }
 }

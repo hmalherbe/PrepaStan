@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { dateDuJourParis, heureActuelleParis } from "@/lib/dateParis";
-import { envoyerEmailGrillesValidees, envoyerEmailInvitationNotationJourMeme } from "@/lib/email";
+import {
+  envoyerEmailGrillesValidees,
+  envoyerEmailInvitationNotationJourMeme,
+  envoyerNotificationInvitationJourMemeEnvoyee,
+} from "@/lib/email";
 import { compterGrillesNonValidees } from "@/lib/sessionValidation";
 
 // Invite chaque kholleur qui khôlle aujourd'hui (créneau du jour même) à
@@ -70,6 +74,17 @@ export async function envoyerInvitationsJourMemeEnAttente(): Promise<{ envoyes: 
     if (!envoye) continue;
     await prisma.rappelJourMemeEnvoye.create({ data: { kholleurId, date: aujourdhui } });
     envoyes++;
+
+    // Notification de suivi distincte (voir sa doc dans email.ts) : jamais
+    // dans le même try/catch que l'envoi ci-dessus, son propre échec
+    // éventuel ne doit pas affecter le comptage envoyes ni le garde-fou
+    // déjà posé juste au-dessus.
+    await envoyerNotificationInvitationJourMemeEnvoyee({
+      kholleurNom: liste[0].kholleur.nom,
+      kholleurPrenom: liste[0].kholleur.prenom,
+      kholleurEmail: liste[0].kholleur.email,
+      nbCreneaux: liste.length,
+    });
   }
 
   return { envoyes };
