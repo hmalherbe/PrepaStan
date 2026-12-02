@@ -181,6 +181,31 @@ export function DistributionNotesChart({
     [notes, filtreDiscipline, filtreKholleur]
   );
 
+  // N'affiche dans la liste déroulante Khôlleur que ceux ayant au moins une
+  // note dans la discipline choisie — même principe que NotesElevesTable
+  // (disciplinesDisponibles/kholleursDisponibles), pour ne jamais proposer
+  // un khôlleur qui donnerait 0 résultat une fois combiné au filtre
+  // discipline.
+  const kholleursDisponibles = useMemo(() => {
+    if (!filtreDiscipline) return kholleurs;
+    const idsPertinents = new Set(notes.filter((n) => n.disciplineId === filtreDiscipline).map((n) => n.kholleurId));
+    return kholleurs.filter((k) => idsPertinents.has(k.id));
+  }, [kholleurs, notes, filtreDiscipline]);
+
+  // Si le khôlleur sélectionné n'a pas de note dans la discipline qu'on
+  // vient de choisir, revenir à "Tous les khôlleurs" plutôt que de garder
+  // un filtre qui ne correspondrait plus à aucune ligne.
+  function changerDiscipline(disciplineId: string) {
+    setFiltreDiscipline(disciplineId);
+    if (
+      disciplineId &&
+      filtreKholleur &&
+      !notes.some((n) => n.disciplineId === disciplineId && n.kholleurId === filtreKholleur)
+    ) {
+      setFiltreKholleur("");
+    }
+  }
+
   const valeurs = useMemo(() => notesFiltrees.map((n) => n.valeur), [notesFiltrees]);
 
   const effectifs = useMemo(() => {
@@ -213,7 +238,7 @@ export function DistributionNotesChart({
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", margin: "12px 0" }}>
         <label>
           Discipline
-          <select value={filtreDiscipline} onChange={(e) => setFiltreDiscipline(e.target.value)}>
+          <select value={filtreDiscipline} onChange={(e) => changerDiscipline(e.target.value)}>
             <option value="">Toutes les disciplines</option>
             {disciplines.map((d) => (
               <option key={d.id} value={d.id}>
@@ -226,7 +251,7 @@ export function DistributionNotesChart({
           Khôlleur
           <select value={filtreKholleur} onChange={(e) => setFiltreKholleur(e.target.value)}>
             <option value="">Tous les khôlleurs</option>
-            {kholleurs.map((k) => (
+            {kholleursDisponibles.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.nom}
               </option>
