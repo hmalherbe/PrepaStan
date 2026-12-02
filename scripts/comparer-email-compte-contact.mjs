@@ -24,13 +24,13 @@ async function main() {
   });
 
   const differences = eleves.filter(
-    (e) => e.emailContact!.trim().toLowerCase() !== e.utilisateur!.email.trim().toLowerCase()
+    (e) => e.emailContact.trim().toLowerCase() !== e.utilisateur.email.trim().toLowerCase()
   );
 
   console.log(`${eleves.length} élève(s) avec email de contact ET compte — ${differences.length} différence(s) détectée(s) :\n`);
   for (const e of differences) {
     console.log(
-      `  ${e.prenom} ${e.nom} — email du compte = ${e.utilisateur!.email} | email de contact = ${e.emailContact} (id=${e.utilisateur!.id})`
+      `  ${e.prenom} ${e.nom} — email du compte = ${e.utilisateur.email} | email de contact = ${e.emailContact} (id=${e.utilisateur.id})`
     );
   }
 }
