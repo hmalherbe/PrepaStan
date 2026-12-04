@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { BarreDivergente } from "@/components/admin/BarreDivergente";
 
 type Classe = { id: string; nom: string };
 type Option = { id: string; nom: string };
@@ -15,26 +16,6 @@ type NoteLigne = {
 
 function moyenne(vs: number[]): number {
   return vs.reduce((a, b) => a + b, 0) / (vs.length || 1);
-}
-
-// Barre divergente (un sens = au-dessus de la moyenne, l'autre = en
-// dessous) : seul cas de ce dossier où deux teintes sont légitimes sur une
-// même mesure, puisqu'il ne s'agit jamais d'encoder une catégorie mais la
-// POLARITÉ d'un même écart (voir .barre-piste-divergente/.barre-remplissage-
-// positif/negatif dans globals.css) — jamais le rouge "erreur" réservé aux
-// échecs ailleurs dans l'appli : un écart négatif n'est pas une panne, juste
-// un signal à surveiller (--couleur-attente).
-function BarreDivergente({ ecart, maxAbs }: { ecart: number; maxAbs: number }) {
-  const pourcentage = maxAbs > 0 ? Math.min((Math.abs(ecart) / maxAbs) * 50, 50) : 0;
-  const positif = ecart >= 0;
-  return (
-    <div className="barre-piste-divergente">
-      <div
-        className={positif ? "barre-remplissage-positif" : "barre-remplissage-negatif"}
-        style={positif ? { left: "50%", width: `${pourcentage}%` } : { right: "50%", width: `${pourcentage}%` }}
-      />
-    </div>
-  );
 }
 
 export function EcartMoyenneClasseChart({

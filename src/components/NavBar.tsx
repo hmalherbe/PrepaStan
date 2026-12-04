@@ -37,6 +37,7 @@ const LIENS_PAR_ROLE: Record<string, Lien[]> = {
         { href: "/admin/statistiques/evolution-activite", label: "Évolution de l'activité" },
         { href: "/admin/statistiques/notes-eleves", label: "Notes par étudiant" },
         { href: "/admin/statistiques/notes-kholleurs", label: "Notes par khôlleur" },
+        { href: "/admin/statistiques/severite-kholleurs", label: "Sévérité relative des khôlleurs" },
         { href: "/admin/statistiques/nombre-kholles", label: "Nombre de khôlles" },
         { href: "/admin/statistiques/delai-validation", label: "Délai de validation" },
         { href: "/admin/statistiques/notes-manquantes", label: "Notes manquantes" },

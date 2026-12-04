@@ -230,7 +230,10 @@ export default async function GuidePage() {
           discipline à l&apos;autre — trié du plus en difficulté au plus en avance, pour repérer rapidement qui
           décroche ou qui survole. Le sous-écran <strong>Notes par khôlleur</strong> liste, toutes classes
           confondues, la note minimale, maximale, moyenne et le nombre de notes attribuées par chaque khôlleur. Le
-          sous-écran <strong>Nombre de khôlles</strong> affiche deux graphiques en anneau, toutes classes
+          sous-écran <strong>Sévérité relative des khôlleurs</strong> visualise ce même repère sous forme
+          d&apos;écart (toutes classes confondues, discipline par discipline) : un khôlleur nettement en dessous de
+          la moyenne de sa discipline note plus sévèrement que ses pairs, nettement au-dessus plus généreusement.
+          Le sous-écran <strong>Nombre de khôlles</strong> affiche deux graphiques en anneau, toutes classes
           confondues : le nombre de sessions par discipline, et le nombre de khôlles dispensées par discipline.
           Le sous-écran <strong>Délai de validation</strong> affiche en barres (triées de la plus longue à la plus
           courte), par khôlleur et toutes classes confondues, le nombre moyen de jours entre la fin de ses khôlles
