@@ -224,7 +224,11 @@ export default async function GuidePage() {
           le taux d&apos;alternance LV1/LV2. Le sous-écran <strong>Distribution des notes</strong> affiche un
           histogramme (par tranches de 2 points), filtrable par discipline et par khôlleur, avec moyenne, médiane et
           écart-type — pour voir la forme de la distribution (resserrée, étalée, bimodale...) plutôt que la seule
-          moyenne. Le sous-écran <strong>Notes par khôlleur</strong> liste, toutes classes
+          moyenne. Le sous-écran <strong>Écart à la moyenne de classe</strong> affiche, par étudiant et par
+          discipline (ou toutes disciplines confondues), l&apos;écart de sa moyenne à celle de la classe dans cette
+          même discipline — jamais à une moyenne toutes matières confondues, les barèmes différant d&apos;une
+          discipline à l&apos;autre — trié du plus en difficulté au plus en avance, pour repérer rapidement qui
+          décroche ou qui survole. Le sous-écran <strong>Notes par khôlleur</strong> liste, toutes classes
           confondues, la note minimale, maximale, moyenne et le nombre de notes attribuées par chaque khôlleur. Le
           sous-écran <strong>Nombre de khôlles</strong> affiche deux graphiques en anneau, toutes classes
           confondues : le nombre de sessions par discipline, et le nombre de khôlles dispensées par discipline.

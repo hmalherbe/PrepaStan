@@ -702,6 +702,46 @@ form label {
   white-space: nowrap;
 }
 
+/* Variante divergente de .barre-piste/.barre-remplissage ci-dessus : seul
+   cas légitime de deux teintes sur une même mesure dans ce dossier, car il
+   ne s'agit jamais d'encoder une catégorie mais la POLARITÉ d'un écart
+   (au-dessus/en dessous d'une moyenne) — voir EcartMoyenneClasseChart.tsx.
+   Remplissage ancré au centre (jamais à gauche comme .barre-remplissage),
+   dans un sens ou l'autre selon le signe. */
+.barre-piste-divergente {
+  position: relative;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--couleur-accent-fond);
+  overflow: hidden;
+}
+
+.barre-piste-divergente::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--couleur-bordure);
+}
+
+.barre-remplissage-positif,
+.barre-remplissage-negatif {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.barre-remplissage-positif {
+  background: var(--couleur-succes);
+}
+
+.barre-remplissage-negatif {
+  background: var(--couleur-attente);
+}
+
 .stat-cartes {
   display: flex;
   flex-wrap: wrap;

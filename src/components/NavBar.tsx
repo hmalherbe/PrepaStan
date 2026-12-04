@@ -33,6 +33,7 @@ const LIENS_PAR_ROLE: Record<string, Lien[]> = {
       enfants: [
         { href: "/admin/statistiques", label: "Vue d'ensemble" },
         { href: "/admin/statistiques/distribution-notes", label: "Distribution des notes" },
+        { href: "/admin/statistiques/ecart-moyenne-classe", label: "Écart à la moyenne de classe" },
         { href: "/admin/statistiques/evolution-activite", label: "Évolution de l'activité" },
         { href: "/admin/statistiques/notes-eleves", label: "Notes par étudiant" },
         { href: "/admin/statistiques/notes-kholleurs", label: "Notes par khôlleur" },
