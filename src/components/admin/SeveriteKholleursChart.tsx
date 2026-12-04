@@ -43,21 +43,42 @@ export function SeveriteKholleursChart({ disciplines, notes }: { disciplines: Op
   // toutes disciplines confondues) — puis moyenne de ces écarts par
   // khôlleur : un khôlleur nettement au-dessus de la moyenne note plus
   // généreusement que ses pairs sur la même discipline, un khôlleur en
-  // dessous plus sévèrement.
+  // dessous plus sévèrement. Conserve aussi le détail par discipline (pas
+  // seulement l'écart agrégé) pour l'infobulle ci-dessous : sans ça,
+  // impossible de voir qu'un écart global modéré peut cacher une discipline
+  // très sévère compensée par une autre très généreuse.
   const parKholleur = useMemo(() => {
-    const groupes = new Map<string, { kholleurNom: string; ecarts: number[] }>();
+    const groupes = new Map<
+      string,
+      { kholleurNom: string; ecarts: number[]; parDiscipline: Map<string, { disciplineNom: string; valeurs: number[] }> }
+    >();
     for (const n of notesFiltrees) {
       const moyenneDiscipline = moyenneParDiscipline.get(n.disciplineId) ?? n.valeur;
-      const entree = groupes.get(n.kholleurId) ?? { kholleurNom: n.kholleurNom, ecarts: [] };
+      const entree = groupes.get(n.kholleurId) ?? {
+        kholleurNom: n.kholleurNom,
+        ecarts: [],
+        parDiscipline: new Map<string, { disciplineNom: string; valeurs: number[] }>(),
+      };
       entree.ecarts.push(n.valeur - moyenneDiscipline);
+      const entreeDiscipline = entree.parDiscipline.get(n.disciplineId) ?? { disciplineNom: n.disciplineNom, valeurs: [] };
+      entreeDiscipline.valeurs.push(n.valeur);
+      entree.parDiscipline.set(n.disciplineId, entreeDiscipline);
       groupes.set(n.kholleurId, entree);
     }
     return [...groupes.entries()]
-      .map(([kholleurId, { kholleurNom, ecarts }]) => ({
+      .map(([kholleurId, { kholleurNom, ecarts, parDiscipline }]) => ({
         kholleurId,
         kholleurNom,
         nbNotes: ecarts.length,
         ecartMoyen: moyenne(ecarts),
+        detailDisciplines: [...parDiscipline.entries()]
+          .map(([disciplineId, { disciplineNom, valeurs }]) => ({
+            disciplineNom,
+            nbNotes: valeurs.length,
+            moyenneReelle: moyenne(valeurs),
+            moyenneDiscipline: moyenneParDiscipline.get(disciplineId) ?? moyenne(valeurs),
+          }))
+          .sort((a, b) => a.disciplineNom.localeCompare(b.disciplineNom)),
       }))
       .sort((a, b) => a.ecartMoyen - b.ecartMoyen); // du plus sévère au plus généreux
   }, [notesFiltrees, moyenneParDiscipline]);
@@ -92,13 +113,44 @@ export function SeveriteKholleursChart({ disciplines, notes }: { disciplines: Op
       ) : (
         <div className="graphique-barres">
           {parKholleur.map((k) => (
-            <div className="barre-ligne" key={k.kholleurId}>
+            <div className="barre-ligne barre-ligne-avec-infobulle" key={k.kholleurId}>
               <span>{k.kholleurNom}</span>
               <BarreDivergente ecart={k.ecartMoyen} maxAbs={maxAbsEcart} />
               <span className="barre-valeur">
                 {k.ecartMoyen >= 0 ? "+" : ""}
                 {k.ecartMoyen.toFixed(1)} ({k.nbNotes} note{k.nbNotes > 1 ? "s" : ""})
               </span>
+              <div className="infobulle-detail">
+                <strong>{k.kholleurNom}</strong>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Discipline</th>
+                      <th>Notes</th>
+                      <th>Sa moyenne</th>
+                      <th>Moy. discipline</th>
+                      <th>Écart</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {k.detailDisciplines.map((d) => {
+                      const ecart = d.moyenneReelle - d.moyenneDiscipline;
+                      return (
+                        <tr key={d.disciplineNom}>
+                          <td>{d.disciplineNom}</td>
+                          <td>{d.nbNotes}</td>
+                          <td>{d.moyenneReelle.toFixed(1)}/20</td>
+                          <td>{d.moyenneDiscipline.toFixed(1)}/20</td>
+                          <td>
+                            {ecart >= 0 ? "+" : ""}
+                            {ecart.toFixed(1)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           ))}
         </div>

@@ -681,6 +681,53 @@ form label {
   font-size: 0.9rem;
 }
 
+/* Infobulle au survol en pur CSS (pas d'état React nécessaire) : le détail
+   par discipline reste caché (opacity 0 + pointer-events none pour ne
+   jamais intercepter le survol lui-même) jusqu'au survol de la ligne
+   entière, voir SeveriteKholleursChart.tsx. */
+.barre-ligne-avec-infobulle {
+  position: relative;
+}
+
+.infobulle-detail {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  margin-top: 6px;
+  background: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon-champ, 6px);
+  box-shadow: var(--ombre-carte);
+  padding: calc(var(--echelle-espacement) * 8px) calc(var(--echelle-espacement) * 10px);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.1s ease;
+  z-index: 10;
+}
+
+.infobulle-detail table {
+  margin-top: 4px;
+  border-collapse: collapse;
+}
+
+.infobulle-detail th,
+.infobulle-detail td {
+  padding: 2px 8px;
+  text-align: left;
+  font-size: 0.78rem;
+}
+
+.infobulle-detail th {
+  color: var(--couleur-texte-discret);
+  font-weight: 600;
+}
+
+.barre-ligne-avec-infobulle:hover .infobulle-detail {
+  opacity: 1;
+}
+
 .barre-piste {
   height: 14px;
   border-radius: 999px;
