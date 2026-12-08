@@ -34,7 +34,7 @@ export async function envoyerActivationNouveauCompte({
       },
     });
     const lien = `${baseUrl}/reinitialiser-mot-de-passe?token=${token}`;
-    await envoyerEmailActivationCompte({ destinataire: email, prenom, nom, lien });
+    await envoyerEmailActivationCompte({ destinataire: email, prenom, lien });
   } catch (err) {
     console.error(`Échec de la création/envoi du lien d'activation pour ${email} :`, err);
   }

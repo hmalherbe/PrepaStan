@@ -33,7 +33,7 @@ export async function GET(req: Request) {
 
   const { subject, html } = construireEmailActivationCompte({
     prenom: utilisateur.prenom,
-    nom: utilisateur.nom,
+    email: utilisateur.email,
     lien: lienFactice,
   });
 
