@@ -8,7 +8,7 @@ export const MODELES_EMAIL_PAR_DEFAUT = {
   REFERENT:
     "Bonjour #Prénom #Nom,\n\nVotre session de khôlles est prête à être validée !",
   ELEVE:
-    "Bonjour #Prénom #Nom,\n\nVotre note et l'appréciation de votre dernière khôlle sont disponibles. Connectez-vous à PrepaStan pour les consulter.",
+    "Bonjour #Prénom #Nom,\n\nLes résultats de vos khôlles sont disponibles !",
 } as const;
 
 export type RoleModeleEmail = keyof typeof MODELES_EMAIL_PAR_DEFAUT;

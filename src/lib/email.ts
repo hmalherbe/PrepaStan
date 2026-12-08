@@ -481,6 +481,7 @@ export async function envoyerEmailNoteDisponible({
   classeNom,
   disciplineNom,
   semaine,
+  dateDebutSemaine,
   corpsPersonnalise,
 }: {
   destinataire: string;
@@ -489,6 +490,7 @@ export async function envoyerEmailNoteDisponible({
   classeNom: string;
   disciplineNom: string;
   semaine: number;
+  dateDebutSemaine: Date;
   corpsPersonnalise?: string | null;
 }): Promise<void> {
   if (!BREVO_API_KEY) {
@@ -504,11 +506,25 @@ export async function envoyerEmailNoteDisponible({
   try {
     await envoyerViaBrevo({
       destinataire,
-      subject: `PrepaStan — Note disponible : ${disciplineNom}, ${classeNom} semaine ${semaine}`,
+      subject:
+        `PREPASTAN — ${disciplineNom}, ${classeNom} — Semaine ${formaterDateCourte(dateDebutSemaine)} — ` +
+        `Résultats de vos khôlles`,
       html: `
         ${corps}
-        <p>Classe ${classeNom} — ${disciplineNom} — semaine ${semaine}.</p>
-        <p>Connectez-vous à ${LIEN_PREPASTAN} pour la consulter.</p>
+        <table cellpadding="6" style="border-collapse: collapse;">
+          <thead>
+            <tr style="text-align:left;">
+              <th>Classe</th><th>Discipline</th><th>Semaine</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>${classeNom}</td><td>${disciplineNom}</td><td>${semaine}</td></tr>
+          </tbody>
+        </table>
+        <p>Pour consulter vos notes et l'appréciation de vos khôlleurs, nous vous invitons à vous connecter
+        à votre espace personnel PREPASTAN en cliquant sur le lien ci-dessous :</p>
+        <p>${LIEN_PREPASTAN}</p>
+        <p>Bien cordialement,<br>L'équipe de la prépa D1 Droit-Économie</p>
       `,
     });
   } catch (err) {
