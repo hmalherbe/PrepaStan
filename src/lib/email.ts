@@ -199,6 +199,13 @@ function formaterDate(date: Date): string {
   return date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 }
 
+// Sans le jour de la semaine (contrairement à formaterDate ci-dessus) :
+// utilisée pour une borne de semaine ("du X au Y"), où le jour est déjà
+// implicite (lundi/vendredi) — voir envoyerEmailConvocationKholle.
+function formaterDateCourte(date: Date): string {
+  return date.toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+}
+
 // Le corps personnalisable (Paramètres) est du texte brut saisi dans une
 // simple textarea, jamais du HTML : on échappe les caractères spéciaux puis
 // on convertit les retours à la ligne, plutôt que d'injecter tel quel dans
@@ -526,6 +533,8 @@ export async function envoyerEmailConvocationKholle({
   prenomEleve,
   classeNom,
   semaine,
+  dateDebutSemaine,
+  dateFinSemaine,
   creneaux,
 }: {
   destinataire: string;
@@ -533,6 +542,8 @@ export async function envoyerEmailConvocationKholle({
   prenomEleve: string;
   classeNom: string;
   semaine: number;
+  dateDebutSemaine: Date;
+  dateFinSemaine: Date;
   creneaux: CreneauConvocationEmail[];
 }): Promise<void> {
   if (!BREVO_API_KEY) {
@@ -549,22 +560,26 @@ export async function envoyerEmailConvocationKholle({
     )
     .join("");
 
+  const periode = `${formaterDateCourte(dateDebutSemaine)} au ${formaterDateCourte(dateFinSemaine)}`;
+
   try {
     await envoyerViaBrevo({
       destinataire,
-      subject: `PrepaStan — Convocation : khôlle(s) ${classeNom} semaine ${semaine}`,
+      subject: `PREPASTAN — Convocation : khôlle(s) ${classeNom} semaine du ${periode}`,
       html: `
         <p>Bonjour ${prenomEleve} ${nomEleve},</p>
-        <p>Voici votre convocation à la khôlle de la semaine ${semaine} (classe ${classeNom}) :</p>
+        <p>Vous trouverez ci-dessous votre convocation aux khôlles de la semaine du ${periode} pour la
+        classe de ${classeNom}.</p>
+        <p>Les étudiants étant susceptibles de passer deux khôlles différentes le même jour, nous vous
+        remercions de veiller au respect des horaires indiqués.</p>
         <table cellpadding="6" style="border-collapse: collapse;">
           <thead>
             <tr style="text-align:left;">
-              <th>Jour</th><th>Début préparation</th><th>Passage</th><th>Discipline</th><th>Khôlleur</th><th>Salle</th>
+              <th>Jour</th><th>Début de préparation</th><th>Passage</th><th>Discipline</th><th>Khôlleur</th><th>Salle</th>
             </tr>
           </thead>
           <tbody>${lignes}</tbody>
         </table>
-        <p>Pensez à vous présenter dès le début de votre préparation.</p>
       `,
     });
   } catch (err) {

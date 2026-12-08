@@ -144,6 +144,8 @@ export async function envoyerEmailsConvocationsEleves(
         prenomEleve: eleve.prenom,
         classeNom: eleve.creneaux[0].sessionKholle.classe.nom,
         semaine,
+        dateDebutSemaine: eleve.creneaux[0].sessionKholle.dateDebut,
+        dateFinSemaine: eleve.creneaux[0].sessionKholle.dateFin,
         creneaux: eleve.creneaux.map((c) => ({
           date: c.date,
           heureDebutPreparation: c.heureDebutPreparation,
