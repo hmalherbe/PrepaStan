@@ -630,10 +630,11 @@ export async function envoyerEmailInvitationNotationJourMeme({
   try {
     await envoyerViaBrevo({
       destinataire,
-      subject: "PrepaStan — Vous khôllez aujourd'hui",
+      subject: "PREPASTAN — Lien pour saisir les notes et commentaires de vos khôlles du jour",
       html: `
         <p>Bonjour ${nomKholleur},</p>
-        <p>Vous donnez khôlle aujourd'hui :</p>
+        <p>Vous trouverez ci-dessous les horaires de vos khôlles du jour ainsi que l'ordre de passage des
+        étudiants.</p>
         <table cellpadding="6" style="border-collapse: collapse;">
           <thead>
             <tr style="text-align:left;">
@@ -642,7 +643,11 @@ export async function envoyerEmailInvitationNotationJourMeme({
           </thead>
           <tbody>${lignes}</tbody>
         </table>
-        <p>Pensez à saisir les notes et appréciations sur ${LIEN_PREPASTAN} une fois chaque khôlle terminée.</p>
+        <p>À l'issue de chaque khôlle, nous vous invitons à saisir les notes et les appréciations dans votre
+        espace PREPASTAN en suivant le lien ci-dessous.</p>
+        <p>${LIEN_PREPASTAN}</p>
+        <p>Nous vous souhaitons de bonnes khôlles.</p>
+        <p>Bien cordialement,<br>L'équipe de la prépa D1 Droit-Économie</p>
       `,
     });
     return true;
