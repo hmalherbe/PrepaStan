@@ -6,7 +6,7 @@ export const MODELES_EMAIL_PAR_DEFAUT = {
   KHOLLEUR:
     "Bonjour #Prénom #Nom,\n\nLe planning de la semaine qui vient vient d'être publié. Voici vos créneaux :",
   REFERENT:
-    "Bonjour #Prénom #Nom,\n\nTous les kholleurs de la session ci-dessous ont validé leur grille de notation. Vous pouvez désormais valider la session.",
+    "Bonjour #Prénom #Nom,\n\nVotre session de khôlles est prête à être validée !",
   ELEVE:
     "Bonjour #Prénom #Nom,\n\nVotre note et l'appréciation de votre dernière khôlle sont disponibles. Connectez-vous à PrepaStan pour les consulter.",
 } as const;

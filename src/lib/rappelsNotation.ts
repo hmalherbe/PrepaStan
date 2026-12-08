@@ -122,6 +122,7 @@ export async function envoyerRappelsValidationReferentEnAttente(): Promise<{ env
           classeId: true,
           disciplineId: true,
           semaine: true,
+          dateDebut: true,
           classe: { select: { nom: true } },
           discipline: { select: { nom: true } },
         },
@@ -160,6 +161,7 @@ export async function envoyerRappelsValidationReferentEnAttente(): Promise<{ env
         classeNom: session.classe.nom,
         disciplineNom: session.discipline.nom,
         semaine: session.semaine,
+        dateDebutSemaine: session.dateDebut,
         corpsPersonnalise: parametres?.modeleEmailReferent,
       });
       // Ne marque "déjà relancé" qu'en cas de succès réel — même raison que

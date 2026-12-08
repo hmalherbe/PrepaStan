@@ -204,6 +204,7 @@ export async function envoyerEmailsValidationReferents(sessionIds: string[]): Pr
             classeNom: session.classe.nom,
             disciplineNom: session.discipline.nom,
             semaine: session.semaine,
+            dateDebutSemaine: session.dateDebut,
             corpsPersonnalise: parametres?.modeleEmailReferent,
           });
         })

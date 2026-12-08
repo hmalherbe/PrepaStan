@@ -97,6 +97,7 @@ export async function POST(
             classeNom: sessionKholle.classe.nom,
             disciplineNom: sessionKholle.discipline.nom,
             semaine: sessionKholle.semaine,
+            dateDebutSemaine: sessionKholle.dateDebut,
             corpsPersonnalise: parametres?.modeleEmailReferent,
           })
         )
