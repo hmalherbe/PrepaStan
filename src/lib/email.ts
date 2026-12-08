@@ -580,6 +580,9 @@ export async function envoyerEmailConvocationKholle({
           </thead>
           <tbody>${lignes}</tbody>
         </table>
+        <p>Nous vous remercions de vous présenter dès l'heure indiquée dans la colonne « Début de
+        préparation ».</p>
+        <p>Nous vous souhaitons une bonne préparation !<br>L'équipe de la prépa D1 Droit-Économie</p>
       `,
     });
   } catch (err) {
