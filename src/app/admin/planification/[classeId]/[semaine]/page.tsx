@@ -3,6 +3,16 @@ import { requirePageSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PlanningReview } from "@/components/admin/PlanningReview";
 
+// Numéro de salle extrait de son nom (ex. "Salle 101" -> 101), pour un tri
+// numérique plutôt qu'alphabétique (qui mettrait "Salle 2" après "Salle
+// 10") — voir le tri ci-dessous. Une salle sans numéro dans son nom (jamais
+// le cas aujourd'hui, mais sans garantie en base) retombe en fin de liste
+// plutôt que de faire planter le tri.
+function numeroSalle(nom: string): number {
+  const correspondance = nom.match(/\d+/);
+  return correspondance ? Number(correspondance[0]) : Number.POSITIVE_INFINITY;
+}
+
 export default async function PlanningReviewPage({
   params,
 }: {
@@ -85,16 +95,18 @@ export default async function PlanningReviewPage({
       }))
     )
     // Toutes les sessions (une par discipline) sont fusionnées ici : sans ce
-    // tri, les disciplines s'entremêlent au sein d'une même journée (ex.
-    // Droit, Économie, Droit, Économie) au gré du nom des kholleurs. Tri
-    // par jour, puis discipline (pour regrouper Droit/Droit/Économie/
-    // Économie), puis kholleur, puis heure de khôlle, tous croissants.
+    // tri, les lignes s'entremêlent au sein d'une même journée au gré du nom
+    // des kholleurs. Tri par jour, puis par numéro de salle (pour regrouper
+    // les khôlles d'une même salle, quelle que soit la discipline), puis
+    // heure de khôlle, discipline et kholleur en tiebreakers pour un ordre
+    // stable au sein d'une même salle.
     .sort(
       (a, b) =>
         a.jour.localeCompare(b.jour) ||
+        numeroSalle(a.salleNom) - numeroSalle(b.salleNom) ||
+        a.heureDebut.localeCompare(b.heureDebut) ||
         a.discipline.localeCompare(b.discipline) ||
-        a.kholleurNom.localeCompare(b.kholleurNom) ||
-        a.heureDebut.localeCompare(b.heureDebut)
+        a.kholleurNom.localeCompare(b.kholleurNom)
     );
 
   return (

@@ -205,12 +205,11 @@ export function PlanningReview({
   // globals.css) : une page par jour, comme la vue écran ci-dessus (même
   // `parJour`), mais en réordonnant chaque jour pour que les langues
   // vivantes de ce jour-là soient regroupées en tête plutôt que mélangées
-  // avec les autres disciplines dans l'ordre alphabétique habituel —
-  // séparées visuellement via TableImpression (qui marque aussi la
-  // frontière langues/non-langues). `creneaux` est déjà
-  // trié discipline puis kholleur puis heure au sein d'un même jour (voir la
-  // page serveur), donc filtrer un jour en préservant cet ordre suffit à
-  // garder chaque sous-groupe (langues, puis non-langues) lui-même trié.
+  // avec les autres disciplines — séparées visuellement via TableImpression
+  // (qui marque aussi la frontière langues/non-langues). `creneaux` est déjà
+  // trié par numéro de salle puis heure au sein d'un même jour (voir la page
+  // serveur), donc filtrer un jour en préservant cet ordre suffit à garder
+  // chaque sous-groupe (langues, puis non-langues) lui-même trié.
   const parJourImpression = Object.fromEntries(
     Object.entries(parJour).map(([jour, liste]) => [
       jour,
