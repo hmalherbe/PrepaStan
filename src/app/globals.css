@@ -982,12 +982,27 @@ th.triable:hover {
     background: transparent;
   }
 
-  /* Pas de page-break-inside: avoid sur la table elle-même : sur un jour
-     exceptionnellement chargé qui dépasse une pleine page même resserré, ça
-     forcerait toute la table (même la partie qui tiendrait sur la page en
-     cours) sur la page suivante, laissant une page quasiment vide avant.
-     On évite seulement de couper une ligne en deux entre deux pages. */
+  /* Pas de page-break-inside: avoid sur "table" en général (ça s'appliquerait
+     aussi à la vue écran si jamais imprimée telle quelle) : on évite
+     seulement de couper une ligne en deux entre deux pages, en secours pour
+     le cas pathologique ci-dessous où un bloc dépasse malgré tout une page
+     entière. */
   tr {
+    page-break-inside: avoid;
+  }
+
+  /* Un bloc (un tableau = une discipline, ou les langues vivantes d'un jour
+     regroupées, voir construireBlocsImpression) ne doit jamais être coupé
+     entre deux pages : plusieurs blocs partagent souvent la page d'un même
+     jour, donc scinder l'un d'eux au milieu casse la lecture (en-tête sur
+     une page, lignes sur l'autre) alors qu'un simple saut avant le bloc
+     entier suffit à l'éviter. Accepté comme compromis : un jour chargé peut
+     laisser un peu de page blanche avant un bloc qui ne tenait pas
+     entièrement sur la page en cours — préférable à un tableau coupé. Sans
+     effet si un bloc dépasse à lui seul une pleine page (rien ne peut
+     l'empêcher de se scinder dans ce cas ; voir la règle "tr" ci-dessus). */
+  .table-impression-bloc {
+    break-inside: avoid;
     page-break-inside: avoid;
   }
 
