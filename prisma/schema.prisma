@@ -105,6 +105,13 @@ model Eleve {
   telephone            String?
   numeroParcoursup     String?
   etablissementOrigine String?
+  // Étudiant ayant quitté définitivement (abandon, démission...) : jamais
+  // proposé au solveur pour une future semaine (voir jobs/route.ts, même
+  // principe d'exclusion qu'une dispense), mais son compte et son
+  // historique de notes restent intacts et consultables — contrairement à
+  // une suppression, bloquée dès qu'un passage existe (voir
+  // eleves/[eleveId]/route.ts).
+  actif                Boolean @default(true)
 
   classe      Classe       @relation(fields: [classeId], references: [id])
   utilisateur Utilisateur? @relation(fields: [utilisateurId], references: [id])

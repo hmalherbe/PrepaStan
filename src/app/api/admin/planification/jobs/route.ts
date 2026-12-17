@@ -134,8 +134,13 @@ export async function POST(req: Request) {
     );
   }
 
+  // Un étudiant inactif (parti définitivement, voir Eleve.actif dans
+  // schema.prisma) n'est jamais proposé au solveur, pour aucune discipline
+  // — exclu ici en amont plutôt que par discipline comme les dispenses
+  // ci-dessous, puisqu'un départ définitif ne concerne jamais une seule
+  // discipline.
   const eleves = await prisma.eleve.findMany({
-    where: { classeId },
+    where: { classeId, actif: true },
     include: { dispenses: { select: { disciplineId: true } } },
   });
 

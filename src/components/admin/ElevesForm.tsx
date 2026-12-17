@@ -20,6 +20,7 @@ type Eleve = {
   telephone: string | null;
   numeroParcoursup: string | null;
   etablissementOrigine: string | null;
+  actif: boolean;
 };
 type Classe = { id: string; nom: string };
 type Discipline = { id: string; nom: string };
@@ -88,6 +89,7 @@ export function ElevesForm({
   const [classeFiltre, setClasseFiltre] = useState("");
   const [lv1Filtre, setLv1Filtre] = useState("");
   const [lv2Filtre, setLv2Filtre] = useState("");
+  const [masquerInactifs, setMasquerInactifs] = useState(false);
 
   const lv2InvalideAjout = Boolean(lv1Id && lv2Id && lv1Id === lv2Id);
 
@@ -96,7 +98,8 @@ export function ElevesForm({
     (e) =>
       (!classeFiltre || e.classeId === classeFiltre) &&
       (!lv1Filtre || e.lv1Id === lv1Filtre) &&
-      (!lv2Filtre || e.lv2Id === lv2Filtre)
+      (!lv2Filtre || e.lv2Id === lv2Filtre) &&
+      (!masquerInactifs || e.actif)
   );
 
   async function ajouter(e: React.FormEvent) {
@@ -150,6 +153,7 @@ export function ElevesForm({
           telephone: telephone || null,
           numeroParcoursup: numeroParcoursup || null,
           etablissementOrigine: etablissementOrigine || null,
+          actif: true,
         },
       ]);
       setNom("");
@@ -203,6 +207,34 @@ export function ElevesForm({
       return;
     }
     setEleves((prev) => prev.filter((e) => e.id !== eleveId));
+  }
+
+  // Marque un étudiant parti définitivement comme inactif (ou le réactive)
+  // — jamais proposé au solveur tant qu'inactif (voir jobs/route.ts),
+  // sans toucher à son compte ni à son historique de notes. Alternative à
+  // la suppression, bloquée dès qu'il a des passages de khôlle enregistrés.
+  async function basculerActif(eleve: Eleve) {
+    const nouveauStatut = !eleve.actif;
+    if (
+      !confirm(
+        nouveauStatut
+          ? `Réactiver ${eleve.prenom} ${eleve.nom} ? Il/elle redeviendra éligible aux prochains plannings.`
+          : `Marquer ${eleve.prenom} ${eleve.nom} comme inactif(ve) ? Il/elle ne sera plus proposé(e) pour les prochains plannings (son historique de notes reste intact).`
+      )
+    ) {
+      return;
+    }
+    const res = await fetch(`/api/admin/eleves/${eleve.id}/actif`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actif: nouveauStatut }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error ?? "Erreur lors de la mise à jour du statut");
+      return;
+    }
+    setEleves((prev) => prev.map((e) => (e.id === eleve.id ? { ...e, actif: data.actif } : e)));
   }
 
   async function sauvegarderEdition(
@@ -307,6 +339,14 @@ export function ElevesForm({
             </select>
           </label>
         )}
+        <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 18 }}>
+          <input
+            type="checkbox"
+            checked={masquerInactifs}
+            onChange={(e) => setMasquerInactifs(e.target.checked)}
+          />
+          Masquer les inactifs
+        </label>
       </div>
 
       <table className="table-compact">
@@ -320,6 +360,7 @@ export function ElevesForm({
             <th>LV2</th>
             <th>Dispenses</th>
             <th>Compte</th>
+            <th>Statut</th>
             <th>Email contact</th>
             <th>Téléphone</th>
             <th>Établissement</th>
@@ -338,13 +379,16 @@ export function ElevesForm({
                 onSauvegarder={(patch) => sauvegarderEdition(e.id, patch)}
               />
             ) : (
-              <tr key={e.id}>
+              <tr key={e.id} style={e.actif ? undefined : { opacity: 0.6 }}>
                 <td style={{ display: "flex", gap: 6 }}>
                   <button className="discret" onClick={() => setEnEdition(e.id)}>
                     Modifier
                   </button>
                   <button className="discret" onClick={() => supprimer(e.id)}>
                     Supprimer
+                  </button>
+                  <button className="discret" onClick={() => basculerActif(e)}>
+                    {e.actif ? "Marquer inactif" : "Réactiver"}
                   </button>
                 </td>
                 <td>{e.nom}</td>
@@ -354,6 +398,7 @@ export function ElevesForm({
                 <td>{e.lv2 ?? "—"}</td>
                 <td>{e.disciplinesDispensees.length > 0 ? e.disciplinesDispensees.join(", ") : "—"}</td>
                 <td>{e.aUnCompte ? "Oui" : "Non"}</td>
+                <td>{e.actif ? "Actif" : "Inactif"}</td>
                 <td>{e.emailContact ?? "—"}</td>
                 <td>{e.telephone ?? "—"}</td>
                 <td>{e.etablissementOrigine ?? "—"}</td>
@@ -362,7 +407,7 @@ export function ElevesForm({
           )}
           {elevesAffiches.length === 0 && (
             <tr>
-              <td colSpan={11}>{eleves.length === 0 ? "Aucun étudiant pour le moment." : "Aucun étudiant pour ces filtres."}</td>
+              <td colSpan={12}>{eleves.length === 0 ? "Aucun étudiant pour le moment." : "Aucun étudiant pour ces filtres."}</td>
             </tr>
           )}
         </tbody>
@@ -525,7 +570,7 @@ function LigneEdition({
 
   return (
     <tr>
-      <td colSpan={11}>
+      <td colSpan={12}>
         <div className="carte" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Nom" style={{ flex: 1 }} />

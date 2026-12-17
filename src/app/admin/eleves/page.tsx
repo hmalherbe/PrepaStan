@@ -65,6 +65,7 @@ export default async function ElevesPage() {
           telephone: e.telephone,
           numeroParcoursup: e.numeroParcoursup,
           etablissementOrigine: e.etablissementOrigine,
+          actif: e.actif,
         }))}
         classes={classes.map((c) => ({ id: c.id, nom: c.nom }))}
         languesVivantes={languesVivantes.map((d) => ({ id: d.id, nom: d.nom }))}
