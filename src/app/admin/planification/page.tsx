@@ -15,7 +15,13 @@ export default async function PlanificationPage({
     prisma.classe.findMany({
       orderBy: { nom: "asc" },
       include: {
+        // Un étudiant inactif (parti définitivement, voir Eleve.actif dans
+        // schema.prisma) n'est jamais proposé au solveur (voir jobs/
+        // route.ts) : l'effectif attendu affiché ici, avant même de lancer
+        // le calcul, doit déjà l'exclure, sous peine d'annoncer un effectif
+        // que le solveur ne pourra jamais atteindre.
         eleves: {
+          where: { actif: true },
           select: {
             id: true,
             nom: true,
