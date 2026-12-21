@@ -27,13 +27,18 @@ export default async function DetailClassePage({
   // la classe pour une matière normale, mais seulement le sous-groupe ayant
   // cette langue en LV1 ou LV2 pour une langue vivante — voir aussi
   // GenererPlanningForm, qui a besoin de la même distinction pour valider
-  // les quotas de planification.
+  // les quotas de planification. Un élève inactif (parti définitivement,
+  // voir Eleve.actif) n'est jamais proposé au solveur (jobs/route.ts), donc
+  // exclu ici aussi — mais seulement de ce calcul, jamais de la liste
+  // complète passée à DetailClasse ci-dessous, qui doit rester gérable
+  // (réactivation...) indépendamment de ce statut.
+  const elevesActifs = classe.eleves.filter((e) => e.actif);
   const nbElevesParDiscipline = Object.fromEntries(
     toutesDisciplines.map((d) => [
       d.id,
       d.estLangueVivante
-        ? classe.eleves.filter((e) => e.lv1Id === d.id || e.lv2Id === d.id).length
-        : classe.eleves.length,
+        ? elevesActifs.filter((e) => e.lv1Id === d.id || e.lv2Id === d.id).length
+        : elevesActifs.length,
     ])
   );
 
