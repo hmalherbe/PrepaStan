@@ -18,21 +18,26 @@ const EXPEDITEUR = process.env.BREVO_FROM_EMAIL ?? "PrepaStan <contact@prepastan
 // Brevo : optionnelle (pas d'en-tête Reply-To du tout si absente).
 const REPONDRE_A = process.env.EMAIL_REPLY_TO;
 
-// Destinataire du résumé hebdomadaire (voir envoyerEmailResumeHebdomadaire
-// plus bas) : une adresse fixe réellement surveillée, pas forcément celle
-// d'un compte ADMIN de l'appli (voir orgad1@stanislas-nice.com, déjà utilisée
-// comme Reply-To ci-dessus).
-const DESTINATAIRE_RESUME_HEBDO = process.env.EMAIL_RESUME_HEBDO ?? "orgad1@stanislas-nice.com";
+// Destinataire(s) du résumé hebdomadaire (voir envoyerEmailResumeHebdomadaire
+// plus bas) — une ou plusieurs adresses réellement surveillées séparées par
+// une virgule, pas forcément celles d'un compte ADMIN de l'appli (voir
+// orgad1@stanislas-nice.com, déjà utilisée comme Reply-To ci-dessus, et sa
+// valeur brute EMAIL_RESUME_HEBDO_BRUT réutilisée telle quelle comme repli
+// par défaut de DESTINATAIRES_ALERTE_ADMIN juste en dessous).
+const EMAIL_RESUME_HEBDO_BRUT = process.env.EMAIL_RESUME_HEBDO ?? "orgad1@stanislas-nice.com";
+const DESTINATAIRES_RESUME_HEBDO = EMAIL_RESUME_HEBDO_BRUT.split(",")
+  .map((adresse) => adresse.trim())
+  .filter(Boolean);
 
 // Destinataire(s) de l'alerte "échec d'envoi détecté" (voir
 // envoyerEmailAlerteEchecsEnvoi plus bas) — une ou plusieurs adresses
 // séparées par une virgule. Volontairement distincte de
-// DESTINATAIRE_RESUME_HEBDO ci-dessus (public différent : celui-ci est
+// DESTINATAIRES_RESUME_HEBDO ci-dessus (public différent : celui-ci est
 // pensé pour un administrateur technique de l'appli, pas forcément la même
 // personne que le suivi hebdomadaire). Par défaut, à défaut de variable
 // dédiée, repart sur la même adresse que le résumé hebdomadaire plutôt que
 // de ne jamais alerter personne.
-const DESTINATAIRES_ALERTE_ADMIN = (process.env.EMAIL_ALERTE_ADMIN ?? DESTINATAIRE_RESUME_HEBDO)
+const DESTINATAIRES_ALERTE_ADMIN = (process.env.EMAIL_ALERTE_ADMIN ?? EMAIL_RESUME_HEBDO_BRUT)
   .split(",")
   .map((adresse) => adresse.trim())
   .filter(Boolean);
@@ -689,7 +694,7 @@ export async function envoyerEmailInvitationNotationJourMeme({
   }
 }
 
-// Digest hebdomadaire envoyé à DESTINATAIRE_RESUME_HEBDO (voir
+// Digest hebdomadaire envoyé à DESTINATAIRES_RESUME_HEBDO (voir
 // envoyerResumeHebdomadaireSiNecessaire dans src/lib/resumeHebdomadaire.ts,
 // appelée chaque lundi matin) : ce que ce destinataire pourrait vouloir
 // savoir sans avoir à se connecter — clôtures et validations de la semaine
@@ -711,13 +716,15 @@ export async function envoyerEmailResumeHebdomadaire({
   plusAncienne: { classeNom: string; disciplineNom: string; semaine: number; jours: number } | null;
 }): Promise<void> {
   if (!BREVO_API_KEY) {
-    console.warn(`BREVO_API_KEY non configuré : résumé hebdomadaire non envoyé à ${DESTINATAIRE_RESUME_HEBDO}`);
+    console.warn(
+      `BREVO_API_KEY non configuré : résumé hebdomadaire non envoyé à ${DESTINATAIRES_RESUME_HEBDO.join(", ")}`
+    );
     return;
   }
 
   try {
     await envoyerViaBrevo({
-      destinataire: DESTINATAIRE_RESUME_HEBDO,
+      destinataire: DESTINATAIRES_RESUME_HEBDO,
       subject: "PrepaStan — Résumé de la semaine",
       html: `
         <p>Bonjour,</p>
@@ -740,7 +747,11 @@ export async function envoyerEmailResumeHebdomadaire({
       `,
     });
   } catch (err) {
-    await enregistrerEchecEnvoi({ type: "resume_hebdomadaire", destinataire: DESTINATAIRE_RESUME_HEBDO, erreur: err });
+    await enregistrerEchecEnvoi({
+      type: "resume_hebdomadaire",
+      destinataire: DESTINATAIRES_RESUME_HEBDO.join(", "),
+      erreur: err,
+    });
   }
 }
 
