@@ -239,12 +239,22 @@ export default async function GuidePage() {
           courte), par khôlleur et toutes classes confondues, le nombre moyen de jours entre la fin de ses khôlles
           d&apos;une session et la validation de sa grille — contrairement au Suivi (qui montre qui bloque{" "}
           <em>en ce moment</em>), celui-ci montre qui traîne <em>habituellement</em>. Le sous-écran{" "}
-          <strong>Évolution de l&apos;activité</strong> affiche, toutes classes confondues, deux courbes semaine par
-          semaine (nombre de sessions clôturées, nombre de notes saisies) — pour voir la tendance dans le temps
-          plutôt que la seule situation actuelle. Le sous-écran <strong>Notes manquantes</strong> affiche en barres,
-          par classe puis par discipline, le taux de passages (parmi les sessions encore ouvertes) auxquels il
-          manque encore une note ou une appréciation — une vue agrégée du même repère que le rouge sur les grilles
-          individuelles.
+          <strong>Délai de validation par référent</strong> affiche la même chose côté référent : le délai entre la
+          validation de la dernière grille khôlleur d&apos;une session (il peut alors agir) et sa propre validation.
+          Le sous-écran <strong>Réactivité des référents</strong> affiche, triés du moins au plus réactif, la part de
+          leurs sessions validées spontanément sans qu&apos;une relance automatique n&apos;ait été nécessaire. Le
+          sous-écran <strong>Sessions en attente par référent</strong> affiche un instantané (pas une tendance) du
+          nombre de sessions actuellement bloquées sous la responsabilité de chaque référent, et combien sont déjà
+          prêtes à être validées — pour repérer un référent surchargé sur plusieurs classes/disciplines à la fois.
+          Le sous-écran <strong>Évolution de l&apos;activité</strong> affiche, toutes classes confondues, deux
+          courbes semaine par semaine (nombre de sessions clôturées, nombre de notes saisies) — pour voir la
+          tendance dans le temps plutôt que la seule situation actuelle. Le sous-écran{" "}
+          <strong>Évolution de l&apos;activité par référent</strong> en reprend le principe pour un seul référent à
+          la fois (choisi dans une liste déroulante) : son propre nombre de validations par semaine, pour distinguer
+          un référent régulier d&apos;un référent qui valide par à-coups. Le sous-écran{" "}
+          <strong>Notes manquantes</strong> affiche en barres, par classe puis par discipline, le taux de passages
+          (parmi les sessions encore ouvertes) auxquels il manque encore une note ou une appréciation — une vue
+          agrégée du même repère que le rouge sur les grilles individuelles.
         </p>
 
         <h3>Envoi des identifiants</h3>
