@@ -203,18 +203,34 @@ export function PlanningReview({
 
   // Regroupement spécifique à l'impression (voir .vue-impression dans
   // globals.css) : une page par jour, comme la vue écran ci-dessus (même
-  // `parJour`), mais en réordonnant chaque jour pour que les langues
-  // vivantes de ce jour-là soient regroupées en tête plutôt que mélangées
-  // avec les autres disciplines — séparées visuellement via TableImpression
-  // (qui marque aussi la frontière langues/non-langues). `creneaux` est déjà
-  // trié par numéro de salle puis heure au sein d'un même jour (voir la page
-  // serveur), donc filtrer un jour en préservant cet ordre suffit à garder
-  // chaque sous-groupe (langues, puis non-langues) lui-même trié.
+  // `parJour`), mais réordonnée pour l'impression : les langues vivantes de
+  // ce jour-là regroupées en tête, puis chaque discipline non-langue
+  // regroupée en un seul bloc contigu — construireBlocsImpression recoupe
+  // un nouveau bloc dès que la discipline change d'une ligne à l'autre,
+  // donc `creneaux` (trié par numéro de salle pour la vue écran, voir la
+  // page serveur) ne peut plus servir tel quel ici : deux disciplines dont
+  // les créneaux s'entremêlent au fil des salles produiraient une suite de
+  // blocs d'une seule ligne au lieu d'un bloc par discipline (bug constaté
+  // après l'introduction du tri par salle — jamais de ce défaut avant,
+  // quand l'ordre de base groupait déjà les disciplines). D'où un tri propre
+  // à l'impression, par discipline puis kholleur puis heure, indépendant de
+  // l'ordre affiché à l'écran.
   const parJourImpression = Object.fromEntries(
-    Object.entries(parJour).map(([jour, liste]) => [
-      jour,
-      [...liste.filter((c) => c.estLangueVivante), ...liste.filter((c) => !c.estLangueVivante)],
-    ])
+    Object.entries(parJour).map(([jour, liste]) => {
+      const trieePourImpression = [...liste].sort(
+        (a, b) =>
+          a.discipline.localeCompare(b.discipline) ||
+          a.kholleurNom.localeCompare(b.kholleurNom) ||
+          a.heureDebut.localeCompare(b.heureDebut)
+      );
+      return [
+        jour,
+        [
+          ...trieePourImpression.filter((c) => c.estLangueVivante),
+          ...trieePourImpression.filter((c) => !c.estLangueVivante),
+        ],
+      ];
+    })
   );
 
   async function sauvegarderEdition(id: string, champs: Partial<Creneau>) {
