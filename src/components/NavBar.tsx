@@ -31,6 +31,7 @@ const LIENS_PAR_ROLE: Record<string, Lien[]> = {
     {
       label: "Statistiques",
       enfants: [
+        { href: "/admin/statistiques/nombre-kholles", label: "Nombre de khôlles" },
         { href: "/admin/statistiques", label: "Vue d'ensemble" },
         { href: "/admin/statistiques/distribution-notes", label: "Distribution des notes" },
         { href: "/admin/statistiques/ecart-moyenne-classe", label: "Écart à la moyenne de classe" },
@@ -38,7 +39,6 @@ const LIENS_PAR_ROLE: Record<string, Lien[]> = {
         { href: "/admin/statistiques/notes-eleves", label: "Notes par étudiant" },
         { href: "/admin/statistiques/notes-kholleurs", label: "Notes par khôlleur" },
         { href: "/admin/statistiques/severite-kholleurs", label: "Sévérité relative des khôlleurs" },
-        { href: "/admin/statistiques/nombre-kholles", label: "Nombre de khôlles" },
         { href: "/admin/statistiques/delai-validation", label: "Délai de validation par khôlleur" },
         { href: "/admin/statistiques/delai-validation-referent", label: "Délai de validation par référent" },
         { href: "/admin/statistiques/reactivite-referents", label: "Réactivité des référents" },
