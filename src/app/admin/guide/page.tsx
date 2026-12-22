@@ -235,7 +235,7 @@ export default async function GuidePage() {
           la moyenne de sa discipline note plus sévèrement que ses pairs, nettement au-dessus plus généreusement.
           Le sous-écran <strong>Nombre de khôlles</strong> affiche deux graphiques en anneau, toutes classes
           confondues : le nombre de sessions par discipline, et le nombre de khôlles dispensées par discipline.
-          Le sous-écran <strong>Délai de validation</strong> affiche en barres (triées de la plus longue à la plus
+          Le sous-écran <strong>Délai de validation par khôlleur</strong> affiche en barres (triées de la plus longue à la plus
           courte), par khôlleur et toutes classes confondues, le nombre moyen de jours entre la fin de ses khôlles
           d&apos;une session et la validation de sa grille — contrairement au Suivi (qui montre qui bloque{" "}
           <em>en ce moment</em>), celui-ci montre qui traîne <em>habituellement</em>. Le sous-écran{" "}

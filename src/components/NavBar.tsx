@@ -40,7 +40,7 @@ const LIENS_PAR_ROLE: Record<string, Lien[]> = {
         { href: "/admin/statistiques/notes-kholleurs", label: "Notes par khôlleur" },
         { href: "/admin/statistiques/severite-kholleurs", label: "Sévérité relative des khôlleurs" },
         { href: "/admin/statistiques/nombre-kholles", label: "Nombre de khôlles" },
-        { href: "/admin/statistiques/delai-validation", label: "Délai de validation" },
+        { href: "/admin/statistiques/delai-validation", label: "Délai de validation par khôlleur" },
         { href: "/admin/statistiques/delai-validation-referent", label: "Délai de validation par référent" },
         { href: "/admin/statistiques/reactivite-referents", label: "Réactivité des référents" },
         { href: "/admin/statistiques/sessions-attente-referents", label: "Sessions en attente par référent" },
