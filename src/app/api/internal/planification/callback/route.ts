@@ -24,6 +24,24 @@ const affectationForceeResponsableSchema = z.object({
   heureDebut: z.string().optional(),
 });
 
+// Sous-ensemble des affectations forcées / redistribution suggérée : côté
+// Python, un champ "pas pertinent" vaut None, sérialisé en JSON par la
+// bibliothèque HTTP du microservice en `null` (clé présente) et non en clé
+// absente — `.optional()` seul (qui n'accepte qu'une clé ABSENTE, pas une
+// valeur `null` explicite) fait donc planter l'analyse de ce payload dans ce
+// cas, laissant le job bloqué en EN_COURS jusqu'au abandon côté client (90s) :
+// `.nullable()` est indispensable en plus de `.optional()` sur ces deux champs.
+const redistributionSuggereeSchema = z.object({
+  jour: z.string(),
+  disciplineId: z.string(),
+  kholleurDiminue: z.string(),
+  effectifDiminueAvant: z.number().int(),
+  effectifDiminueApres: z.number().int(),
+  kholleurAugmente: z.string(),
+  effectifAugmenteAvant: z.number().int(),
+  effectifAugmenteApres: z.number().int(),
+});
+
 const bodySchema = z.discriminatedUnion("statut", [
   z.object({
     jobId: z.string(),
@@ -37,7 +55,8 @@ const bodySchema = z.discriminatedUnion("statut", [
     jobId: z.string(),
     statut: z.literal("INFAISABLE"),
     message: z.string(),
-    affectationsForceesResponsables: z.array(affectationForceeResponsableSchema).optional(),
+    affectationsForceesResponsables: z.array(affectationForceeResponsableSchema).nullable().optional(),
+    redistributionSuggeree: redistributionSuggereeSchema.nullable().optional(),
   }),
   z.object({
     jobId: z.string(),
@@ -56,7 +75,10 @@ const bodySchema = z.discriminatedUnion("statut", [
 // ce cas).
 async function detaillerAffectationsResponsables(
   message: string,
-  responsables: { eleveId: string; disciplineId: string; kholleurId?: string; heureDebut?: string }[] | undefined
+  responsables:
+    | { eleveId: string; disciplineId: string; kholleurId?: string; heureDebut?: string }[]
+    | null
+    | undefined
 ): Promise<string> {
   if (!responsables || responsables.length === 0) return message;
 
@@ -89,6 +111,59 @@ async function detaillerAffectationsResponsables(
   return `${message}\n\nAffectation(s) forcée(s) en cause :\n${lignes.join("\n")}`;
 }
 
+// Complète le message d'infaisabilité avec une solution alternative trouvée
+// par le solveur (noms réels) : déplacer un élève d'un kholleur vers un
+// autre, même discipline et même jour — voir redistribution_suggeree dans
+// solver.py. Indépendante des affectations forcées : peut coexister avec le
+// détail ci-dessus (les deux pistes s'affichent alors l'une après l'autre),
+// ou être la seule piste trouvée quand aucune affectation forcée n'est en
+// cause.
+async function detaillerRedistributionSuggeree(
+  message: string,
+  redistribution:
+    | {
+        jour: string;
+        disciplineId: string;
+        kholleurDiminue: string;
+        effectifDiminueAvant: number;
+        effectifDiminueApres: number;
+        kholleurAugmente: string;
+        effectifAugmenteAvant: number;
+        effectifAugmenteApres: number;
+      }
+    | null
+    | undefined
+): Promise<string> {
+  if (!redistribution) return message;
+
+  const [discipline, kholleurDiminue, kholleurAugmente] = await Promise.all([
+    prisma.discipline.findUnique({ where: { id: redistribution.disciplineId }, select: { nom: true } }),
+    prisma.utilisateur.findUnique({
+      where: { id: redistribution.kholleurDiminue },
+      select: { nom: true, prenom: true },
+    }),
+    prisma.utilisateur.findUnique({
+      where: { id: redistribution.kholleurAugmente },
+      select: { nom: true, prenom: true },
+    }),
+  ]);
+  const nomDiscipline = discipline?.nom ?? redistribution.disciplineId;
+  const nomKholleurDiminue = kholleurDiminue
+    ? `${kholleurDiminue.prenom} ${kholleurDiminue.nom}`
+    : redistribution.kholleurDiminue;
+  const nomKholleurAugmente = kholleurAugmente
+    ? `${kholleurAugmente.prenom} ${kholleurAugmente.nom}`
+    : redistribution.kholleurAugmente;
+
+  return (
+    `${message}\n\nSolution alternative, sans toucher aux affectations forcées : le ` +
+    `${redistribution.jour}, en ${nomDiscipline}, déplacer un seul élève de ${nomKholleurDiminue} ` +
+    `(${redistribution.effectifDiminueAvant} → ${redistribution.effectifDiminueApres} élève(s)) vers ` +
+    `${nomKholleurAugmente} (${redistribution.effectifAugmenteAvant} → ${redistribution.effectifAugmenteApres}) ` +
+    "suffit aussi à débloquer le calcul."
+  );
+}
+
 // POST /api/internal/planification/callback
 // Appelé par le microservice OR-Tools à la fin du calcul. Écrit les
 // Creneau/Passage résultants en brouillon (SessionKholle reste en statut
@@ -102,10 +177,11 @@ export async function POST(req: Request) {
   const payload = bodySchema.parse(await req.json());
 
   if (payload.statut !== "SUCCES") {
-    const message =
-      payload.statut === "INFAISABLE"
-        ? await detaillerAffectationsResponsables(payload.message, payload.affectationsForceesResponsables)
-        : payload.message;
+    let message = payload.message;
+    if (payload.statut === "INFAISABLE") {
+      message = await detaillerAffectationsResponsables(message, payload.affectationsForceesResponsables);
+      message = await detaillerRedistributionSuggeree(message, payload.redistributionSuggeree);
+    }
     await prisma.planificationJob.update({
       where: { id: payload.jobId },
       data: { statut: payload.statut, message, dateFin: new Date() },
