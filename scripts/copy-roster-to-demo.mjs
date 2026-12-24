@@ -16,12 +16,19 @@
 //     -e SOURCE_DATABASE_URL="postgresql://prepastan:PROD_DB_PASSWORD@db:5432/prepastan?schema=public" \
 //     app-demo node < scripts/copy-roster-to-demo.mjs
 //
-// Précondition : la base de démo (db-demo) doit être vide de roster (pas de
-// classe/discipline/salle déjà créée à la main sous le même nom) — ce
-// script copie en réutilisant les mêmes id que la prod (upsert par id, donc
-// rejouable sans risque pour rafraîchir la démo), mais Discipline.nom,
-// Salle.nom et AnneeScolaire.libelle sont uniques : un nom déjà pris sous
-// un autre id ferait échouer la création.
+// Ce script copie en réutilisant les mêmes id que la prod (upsert par id),
+// ce qui le rend rejouable sans risque pour rafraîchir la démo au fil du
+// temps. AnneeScolaire.libelle, Discipline.nom, Salle.nom et Classe.(nom,
+// anneeScolaireId) sont en plus uniques côté base : si la démo contient
+// déjà une ligne avec le même nom/libellé mais un id DIFFÉRENT (saisie
+// manuelle en démo, ou entité supprimée puis recréée côté prod depuis la
+// dernière copie), le script s'arrête net AVANT d'écrire quoi que ce soit
+// pour ce modèle, avec le détail exploitable pour nettoyer le reliquat en
+// démo (voir verifierAbsenceConflitCle). Les tables d'association pure
+// (ClasseDiscipline, ParametreDiscipline, ProfesseurReferent, Competence)
+// n'ont pas ce problème : rien n'y fait référence par leur propre id, donc
+// elles sont upsertées par leur clé naturelle plutôt que par id, et un
+// éventuel reliquat sous un id différent est simplement mis à jour en place.
 //
 // Anonymisation : email réel préfixé par "demo." (jamais l'adresse réelle
 // telle quelle — voir plus bas) en conservant nom/prénom réels pour un
@@ -59,13 +66,60 @@ const target = new PrismaClient({ datasources: { db: { url: targetUrl } } });
 
 const MOT_DE_PASSE_DEMO = "demo1234";
 
+function cleDe(row, champsCle) {
+  return champsCle.map((c) => row[c]).join("\u0000");
+}
+
+// Vérifie qu'aucune ligne CIBLE existante, sous un id DIFFÉRENT, ne porte
+// déjà la même clé naturelle (champsCle) qu'une ligne source à copier : la
+// contrainte unique correspondante ferait sinon échouer l'upsert par id en
+// pleine boucle (voir copierParId), laissant les lignes déjà traitées
+// copiées et les suivantes non traitées, sans indication exploitable de la
+// cause. Lève une erreur listant les conflits plutôt que de fusionner quoi
+// que ce soit à l'aveugle — l'entité en conflit doit être nettoyée à la
+// main en démo avant de relancer.
+async function verifierAbsenceConflitCle(delegate, rows, champsCle, nomModele) {
+  const existantes = await delegate.findMany();
+  const idParCle = new Map(existantes.map((e) => [cleDe(e, champsCle), e.id]));
+  const conflits = rows.filter((r) => {
+    const idExistant = idParCle.get(cleDe(r, champsCle));
+    return idExistant !== undefined && idExistant !== r.id;
+  });
+  if (conflits.length === 0) return;
+  throw new Error(
+    `${conflits.length} ${nomModele}(s) déjà présent(s) en démo sous un id différent (clé : ` +
+      `${champsCle.join("+")}) — rien n'a été écrit pour ce modèle. Reliquat probable à nettoyer en démo ` +
+      `avant de relancer :\n` +
+      conflits.map((r) => `  - ${champsCle.map((c) => `${c}=${r[c]}`).join(", ")}`).join("\n")
+  );
+}
+
 // Copie générique "1 ligne source = 1 ligne cible, même id" pour les
 // tables sans transformation particulière (id exclu du SET de l'update,
-// pour ne jamais tenter de le modifier).
-async function copierParId(delegate, rows) {
+// pour ne jamais tenter de le modifier). champsCle/nomModele déclenchent la
+// vérification ci-dessus avant d'écrire quoi que ce soit, pour les modèles
+// qui ont une contrainte unique propre en plus de leur id.
+async function copierParId(delegate, rows, champsCle, nomModele) {
+  if (champsCle) await verifierAbsenceConflitCle(delegate, rows, champsCle, nomModele);
   for (const row of rows) {
     const { id, ...donnees } = row;
     await delegate.upsert({ where: { id }, update: donnees, create: row });
+  }
+  return rows.length;
+}
+
+// Copie par clé naturelle (composite) plutôt que par id, pour les tables
+// d'association pure dont l'id n'est référencé nulle part ailleurs
+// (ClasseDiscipline, ParametreDiscipline, ProfesseurReferent) : un reliquat
+// existant en démo sous un id différent est simplement mis à jour en place
+// (même esprit que la copie de Competence plus bas, qui fait déjà ça), sans
+// jamais risquer la violation de contrainte unique que l'upsert par id
+// provoquerait.
+async function copierParCleComposite(delegate, rows, nomCle, champsCle) {
+  for (const row of rows) {
+    const cle = Object.fromEntries(champsCle.map((c) => [c, row[c]]));
+    const { id, ...donnees } = row;
+    await delegate.upsert({ where: { [nomCle]: cle }, update: donnees, create: row });
   }
   return rows.length;
 }
@@ -74,13 +128,13 @@ async function main() {
   const motDePasseHash = await bcrypt.hash(MOT_DE_PASSE_DEMO, 12);
 
   const annees = await source.anneeScolaire.findMany();
-  console.log(`${await copierParId(target.anneeScolaire, annees)} année(s) scolaire(s)`);
+  console.log(`${await copierParId(target.anneeScolaire, annees, ["libelle"], "année scolaire")} année(s) scolaire(s)`);
 
   const disciplines = await source.discipline.findMany();
-  console.log(`${await copierParId(target.discipline, disciplines)} discipline(s)`);
+  console.log(`${await copierParId(target.discipline, disciplines, ["nom"], "discipline")} discipline(s)`);
 
   const salles = await source.salle.findMany();
-  console.log(`${await copierParId(target.salle, salles)} salle(s)`);
+  console.log(`${await copierParId(target.salle, salles, ["nom"], "salle")} salle(s)`);
 
   // ---------- Utilisateurs (kholleurs / référents / élèves connectés) ----------
   const utilisateurs = await source.utilisateur.findMany();
@@ -129,13 +183,23 @@ async function main() {
   console.log(`${emailParId.size} utilisateur(s) (comptes admin-only exclus)`);
 
   const classes = await source.classe.findMany();
-  console.log(`${await copierParId(target.classe, classes)} classe(s)`);
+  console.log(`${await copierParId(target.classe, classes, ["nom", "anneeScolaireId"], "classe")} classe(s)`);
 
   const classeDisciplines = await source.classeDiscipline.findMany();
-  console.log(`${await copierParId(target.classeDiscipline, classeDisciplines)} association(s) classe/discipline`);
+  console.log(
+    `${await copierParCleComposite(target.classeDiscipline, classeDisciplines, "classeId_disciplineId", [
+      "classeId",
+      "disciplineId",
+    ])} association(s) classe/discipline`
+  );
 
   const parametres = await source.parametreDiscipline.findMany();
-  console.log(`${await copierParId(target.parametreDiscipline, parametres)} paramètre(s) de discipline`);
+  console.log(
+    `${await copierParCleComposite(target.parametreDiscipline, parametres, "classeId_disciplineId", [
+      "classeId",
+      "disciplineId",
+    ])} paramètre(s) de discipline`
+  );
 
   // ---------- Étudiants ----------
   const eleves = await source.eleve.findMany();
@@ -174,9 +238,11 @@ async function main() {
   // ---------- Référents (classe × discipline × utilisateur) ----------
   const referents = await source.professeurReferent.findMany();
   console.log(
-    `${await copierParId(
+    `${await copierParCleComposite(
       target.professeurReferent,
-      referents.filter((r) => emailParId.has(r.utilisateurId))
+      referents.filter((r) => emailParId.has(r.utilisateurId)),
+      "classeId_disciplineId_utilisateurId",
+      ["classeId", "disciplineId", "utilisateurId"]
     )} référent(s)`
   );
 
