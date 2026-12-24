@@ -730,6 +730,75 @@ def test_affectation_forcee_horaire_impossible_est_infaisable():
     assert "Affectation forcée impossible" in result.message
 
 
+# ---------- Diagnostic d'infaisabilité (affectations forcées responsables) -
+
+
+def test_infaisable_identifie_les_deux_affectations_forcees_en_conflit():
+    """Deux affectations forcées vers le même (et unique) créneau d'un quota
+    à 1 place sont, à elles deux, la seule cause de l'infaisabilité (chacune
+    serait réalisable seule) : le solveur doit les identifier précisément
+    via affectations_forcees_responsables, pas renvoyer un message générique."""
+    eleves = [eleve("E1"), eleve("E2"), eleve("E3")]
+    quotas = [
+        quota("K1", "Maths", "S1", heure_debut="14:00", nombre_eleves=1),
+        quota("K2", "Maths", "S2", heure_debut="14:00", nombre_eleves=2),
+    ]
+    affectations = [
+        {"eleveId": "E1", "disciplineId": "Maths", "kholleurId": "K1"},
+        {"eleveId": "E2", "disciplineId": "Maths", "kholleurId": "K1"},
+    ]
+
+    result = resoudre(eleves=eleves, quotas=quotas, affectations_forcees=affectations)
+
+    assert result.statut == "INFAISABLE"
+    assert result.affectations_forcees_responsables is not None
+    assert len(result.affectations_forcees_responsables) == 2
+    eleves_responsables = {a["eleveId"] for a in result.affectations_forcees_responsables}
+    assert eleves_responsables == {"E1", "E2"}
+    assert "retirer" in result.message.lower()
+
+
+def test_infaisable_retirer_une_des_deux_affectations_en_conflit_redevient_faisable():
+    """Vérifie que le diagnostic est bien exploitable : retirer N'IMPORTE
+    LAQUELLE des deux affectations identifiées comme responsables rend le
+    calcul à nouveau faisable (symétrique : peu importe laquelle des deux
+    on retire)."""
+    eleves = [eleve("E1"), eleve("E2"), eleve("E3")]
+    quotas = [
+        quota("K1", "Maths", "S1", heure_debut="14:00", nombre_eleves=1),
+        quota("K2", "Maths", "S2", heure_debut="14:00", nombre_eleves=2),
+    ]
+    affectation_e1 = {"eleveId": "E1", "disciplineId": "Maths", "kholleurId": "K1"}
+    affectation_e2 = {"eleveId": "E2", "disciplineId": "Maths", "kholleurId": "K1"}
+
+    for conserve in ([affectation_e1], [affectation_e2]):
+        result = resoudre(eleves=eleves, quotas=quotas, affectations_forcees=conserve)
+        assert result.statut == "SUCCES"
+        assert_toutes_contraintes_dures(eleves, quotas, result)
+
+
+def test_infaisable_sans_rapport_avec_une_affectation_forcee_anodine():
+    """Une affectation forcée par ailleurs triviale (seule option possible
+    pour cet élève, ne gêne personne) ne doit pas être désignée responsable
+    quand l'infaisabilité réelle vient d'ailleurs (ici : surnombre strict de
+    quotas par rapport à l'effectif). Le cœur d'hypothèses doit alors
+    ressortir vide, et le message orienter vers les quotas, pas le forçage."""
+    eleves = [eleve("E1"), eleve("E2")]
+    # 3 places pour seulement 2 élèves sans effectif_partiel : structurellement
+    # infaisable quel que soit le forçage (voir test_infaisable_quotas_excedent_effectif).
+    quotas = [quota("K1", "Maths", "S1", heure_debut="14:00", nombre_eleves=3)]
+
+    result = resoudre(
+        eleves=eleves,
+        quotas=quotas,
+        affectations_forcees=[{"eleveId": "E1", "disciplineId": "Maths", "kholleurId": "K1"}],
+    )
+
+    assert result.statut == "INFAISABLE"
+    assert not result.affectations_forcees_responsables
+    assert "ne vient pas des affectations forcées" in result.message
+
+
 # ---------- Occupations existantes (autre discipline déjà planifiée) ------
 
 

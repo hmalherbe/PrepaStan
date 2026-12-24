@@ -945,18 +945,29 @@ export function GenererPlanningForm({
         </p>
       </form>
 
-      {statutJob && statutJob !== "SUCCES" && (
-        <p
-          className={statutJob === "EN_COURS" ? "badge badge-attente" : "champ-erreur"}
-          // Certains messages d'erreur (ex. conflits de salle, un par ligne)
-          // contiennent des "\n" : sans ça, le navigateur les collapse et
-          // tout s'affiche sur une seule ligne illisible.
-          style={{ whiteSpace: "pre-line" }}
-        >
-          {statutJob === "EN_COURS" && "Calcul en cours (job " + jobId + ")…"}
-          {statutJob === "INFAISABLE" && `Impossible : ${messageJob}`}
-          {statutJob === "ECHEC" && `Erreur : ${messageJob}`}
+      {statutJob === "EN_COURS" && <p className="badge badge-attente">Calcul en cours (job {jobId})…</p>}
+
+      {statutJob === "ECHEC" && (
+        <p className="champ-erreur" style={{ whiteSpace: "pre-line" }}>
+          Erreur : {messageJob}
         </p>
+      )}
+
+      {statutJob === "INFAISABLE" && (
+        <div className="champ-erreur">
+          <p style={{ marginBottom: 4 }}>Impossible : le solveur n&apos;a pas trouvé de planning valide.</p>
+          {/* Zone de texte en lecture seule plutôt qu'un simple paragraphe :
+              le message peut maintenant contenir une suggestion détaillée
+              (affectations forcées en cause, piste de rééquilibrage des
+              quotas — voir solver.py), plus confortable à relire/sélectionner
+              dans une zone dédiée qu'en texte brut de la page. */}
+          <textarea
+            readOnly
+            value={messageJob ?? ""}
+            rows={Math.min(12, Math.max(3, (messageJob?.split("\n").length ?? 1) + 1))}
+            style={{ width: "100%", fontFamily: "inherit" }}
+          />
+        </div>
       )}
     </div>
   );

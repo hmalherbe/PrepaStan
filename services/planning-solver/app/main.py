@@ -140,7 +140,12 @@ async def _solve_and_callback(payload: SolveRequest) -> None:
                 "creneaux": result.creneaux,
             }
         else:
-            body = {"jobId": payload.jobId, "statut": result.statut, "message": result.message}
+            body = {
+                "jobId": payload.jobId,
+                "statut": result.statut,
+                "message": result.message,
+                "affectationsForceesResponsables": result.affectations_forcees_responsables,
+            }
     except Exception:
         logger.exception("Échec du calcul pour le job %s", payload.jobId)
         body = {

@@ -24,7 +24,10 @@ Contraintes dures :
 - affectations forcées ponctuelles : un élève donné passe une discipline
   donnée chez un kholleur précis et/ou à un horaire précis, quand l'admin l'a
   explicitement demandé avant génération (voir `affectations_forcees` de
-  `resoudre()`)
+  `resoudre()`) — posées comme hypothèses CP-SAT (pas de simples contraintes
+  dures) pour qu'en cas d'infaisabilité, `SolveResult.affectations_forcees_responsables`
+  puisse désigner PRÉCISÉMENT lesquelles sont en cause (vérifié par une
+  seconde résolution sans elles avant de les incriminer, voir plus bas)
 
 Objectifs "soft" (somme pondérée, pondérations ajustables ci-dessous) :
 - équilibrer la charge cumulée des kholleurs (historique inclus)
@@ -114,6 +117,12 @@ class SolveResult:
     statut: str  # "SUCCES" | "INFAISABLE"
     creneaux: list[dict] | None = None
     message: str | None = None
+    # Sous-ensemble des affectations forcées (telles que passées à resoudre(),
+    # donc avec les ids bruts eleveId/disciplineId/kholleurId) identifiées par
+    # le solveur comme seules responsables de l'infaisabilité — None si pas
+    # pertinent (pas d'affectation forcée, ou SUCCES). Résolu en noms lisibles
+    # côté appli (qui a accès à Prisma), voir /api/internal/planification/callback.
+    affectations_forcees_responsables: list[dict] | None = None
 
 
 def _minutes(hhmm: str) -> int:
@@ -337,6 +346,18 @@ def resoudre(
     # existant avant l'ajout du forçage d'horaire. `heureDebut` désigne
     # l'heure de la khôlle elle-même (`slot.debut_minutes`), pas le début de
     # préparation.
+    # Chaque affectation forcée est en plus posée SOUS CONDITION d'un booléen
+    # d'hypothèse dédié (`OnlyEnforceIf`), tous ensuite déclarés comme
+    # hypothèses du solveur (`AddAssumptions`) : si la résolution échoue,
+    # `SufficientAssumptionsForInfeasibility()` indique alors EXACTEMENT
+    # lesquelles de ces hypothèses (donc quelles affectations forcées,
+    # potentiellement un sous-ensemble strict) sont à elles seules
+    # responsables de l'infaisabilité — voir leur exploitation après
+    # `solver.Solve()` plus bas. Sans cette indirection, la contrainte serait
+    # pour le solveur indiscernable de n'importe quelle autre contrainte dure
+    # (quota, non-chevauchement...), impossible à incriminer spécifiquement.
+    hypotheses_forcees: list[cp_model.IntVar] = []
+    affectations_par_hypothese: list[dict] = []
     for affectation in affectations_forcees or []:
         heure_forcee = _minutes(affectation["heureDebut"]) if affectation.get("heureDebut") else None
         vars_forcees = [
@@ -366,7 +387,12 @@ def resoudre(
                     + " (pas de quota correspondant, ou élève non éligible à cette discipline)."
                 ),
             )
-        model.Add(sum(vars_forcees) == 1)
+        hypothese = model.NewBoolVar(f"hyp_forcee_{len(hypotheses_forcees)}")
+        model.Add(sum(vars_forcees) == 1).OnlyEnforceIf(hypothese)
+        hypotheses_forcees.append(hypothese)
+        affectations_par_hypothese.append(affectation)
+    if hypotheses_forcees:
+        model.AddAssumptions(hypotheses_forcees)
 
     # Chaque élève passe exactement une fois par discipline demandée cette
     # semaine — sauf les disciplines "langue", regroupées juste après : un
@@ -564,9 +590,67 @@ def resoudre(
     status = solver.Solve(model)
 
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        message = "Impossible de satisfaire toutes les contraintes avec les quotas actuels."
+        responsables = None
+        # Les affectations forcées ont été posées comme hypothèses (voir plus
+        # haut) : si au moins une infaisabilité a été trouvée, on peut
+        # demander au solveur EXACTEMENT lesquelles (potentiellement un
+        # sous-ensemble strict) suffisent à elles seules à bloquer le calcul
+        # — un diagnostic autrement impossible à obtenir (une affectation
+        # forcée est sinon indiscernable de n'importe quelle autre contrainte
+        # dure pour le solveur).
+        if hypotheses_forcees:
+            indices_coeur = set(solver.SufficientAssumptionsForInfeasibility())
+            candidats = [
+                affectations_par_hypothese[i]
+                for i, hyp in enumerate(hypotheses_forcees)
+                if hyp.Index() in indices_coeur
+            ]
+            # `SufficientAssumptionsForInfeasibility` renvoie un sous-ensemble
+            # SUFFISANT mais pas forcément MINIMAL ni même pertinent : il peut
+            # par exemple ressortir une affectation triviale alors que la
+            # vraie cause est ailleurs (ex. un quota structurellement en
+            # surnombre, infaisable même sans aucun forçage). On ne l'affiche
+            # donc comme responsable qu'après l'avoir vérifié : en relançant
+            # une résolution où SEULES les affectations hors de ce
+            # sous-ensemble restent imposées (les autres redeviennent de
+            # simples variables libres, comme si elles n'avaient jamais été
+            # forcées) — si ça aboutit, le sous-ensemble est bien la cause ;
+            # sinon, le blocage vient d'ailleurs et on ne doit rien lui
+            # imputer à tort.
+            if candidats:
+                hypotheses_hors_candidats = [h for h in hypotheses_forcees if h.Index() not in indices_coeur]
+                model.ClearAssumptions()
+                model.AddAssumptions(hypotheses_hors_candidats)
+                solver_verif = cp_model.CpSolver()
+                solver_verif.parameters.max_time_in_seconds = max_temps_secondes
+                statut_verif = solver_verif.Solve(model)
+                if statut_verif in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+                    responsables = candidats
+
+            if responsables:
+                message += (
+                    f" {len(responsables)} affectation(s) forcée(s) parmi les {len(hypotheses_forcees)} de cette "
+                    "génération sont, ensemble, la cause confirmée du blocage (vérifié en relançant le calcul sans "
+                    "elles, qui aboutit) : essayez de retirer au moins une d'entre elles puis de relancer le "
+                    "calcul — une seule suffit en général, réessayez en retirant une autre si besoin."
+                )
+            else:
+                # Pas de sous-ensemble d'affectations forcées confirmé comme
+                # responsable (cœur vide, ou candidat non vérifié) : le
+                # blocage vient donc de la structure des quotas elle-même,
+                # pas d'un forçage particulier.
+                message += (
+                    " Le blocage ne vient pas des affectations forcées (le calcul resterait impossible même sans "
+                    "elles) : il vient de la répartition des quotas elle-même. Essayez de rééquilibrer le nombre "
+                    "d'élèves entre les kholleurs d'une même discipline et d'un même jour (ex. déplacer un élève "
+                    "d'un kholleur vers un autre dont le dernier horaire est plus tardif), ou d'espacer différemment "
+                    "leurs horaires de début."
+                )
         return SolveResult(
             statut="INFAISABLE",
-            message="Impossible de satisfaire toutes les contraintes avec les quotas actuels.",
+            message=message,
+            affectations_forcees_responsables=responsables or None,
         )
 
     par_creneau: dict[tuple, dict] = {}
