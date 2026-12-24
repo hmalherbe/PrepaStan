@@ -94,6 +94,16 @@ export function ElevesForm({
   const lv2InvalideAjout = Boolean(lv1Id && lv2Id && lv1Id === lv2Id);
 
   const auMoinsUnLv2 = eleves.some((e) => e.lv2Id);
+
+  // Effectif = nombre d'étudiants ACTIFS, même définition que partout
+  // ailleurs dans l'appli (voir Eleve.actif, écran Classes) — un étudiant
+  // marqué inactif (parti définitivement) ne doit pas gonfler ce chiffre,
+  // même si la case "Masquer les inactifs" est décochée et qu'il reste
+  // visible dans le tableau ci-dessous.
+  const effectifClasseFiltree = classeFiltre
+    ? eleves.filter((e) => e.classeId === classeFiltre && e.actif).length
+    : eleves.filter((e) => e.actif).length;
+
   const elevesAffiches = eleves.filter(
     (e) =>
       (!classeFiltre || e.classeId === classeFiltre) &&
@@ -314,6 +324,9 @@ export function ElevesForm({
               </option>
             ))}
           </select>
+          <p style={{ color: "#777", fontSize: "0.9rem", margin: "4px 0 0" }}>
+            Effectif {classeFiltre ? "de la classe" : "total"} : {effectifClasseFiltree}
+          </p>
         </label>
         <label style={{ maxWidth: 220 }}>
           Filtrer par LV1
