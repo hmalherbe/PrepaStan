@@ -1,4 +1,4 @@
-# Welcome to [Team Name]
+# Welcome to Prépa Stan
 
 ## How We Use Claude
 
