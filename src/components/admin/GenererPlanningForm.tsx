@@ -84,6 +84,17 @@ function nouvelleCle() {
   return `q${compteurCle}`;
 }
 
+// Le compteur de clés React est global au module : après un rechargement
+// complet de page (F5) ou une hydratation depuis un brouillon existant
+// (sessionStorage ou serveur, voir plus bas), il repart de zéro alors que
+// les lignes restaurées contiennent déjà des clés "qN" — sans ce
+// rattrapage, une nouvelle ligne ajoutée pourrait réutiliser une clé déjà
+// prise par une ligne restaurée.
+function rattraperCompteurCle(cles: string[]) {
+  const maxNum = Math.max(0, ...cles.map((c) => Number(c.replace("q", "")) || 0));
+  if (maxNum > compteurCle) compteurCle = maxNum;
+}
+
 // Conserve la saisie en cours (classe, date, quotas) le temps de la session
 // navigateur : un aller-retour vers un autre écran du menu ne doit pas faire
 // perdre un formulaire à moitié rempli. sessionStorage plutôt que
@@ -143,14 +154,7 @@ export function GenererPlanningForm({
     if (classeIdInitiale || dateDebutSemaineInitiale) return null;
     const b = chargerBrouillon();
     if (b?.quotas?.length || b?.affectationsForcees?.length) {
-      // Le compteur de clés React est global au module : après un
-      // rechargement complet de page (F5), il repart de zéro alors que le
-      // brouillon restauré contient déjà des clés "qN" — sans ce
-      // rattrapage, une nouvelle ligne ajoutée pourrait réutiliser une clé
-      // déjà prise par une ligne restaurée.
-      const cles = [...(b.quotas ?? []), ...(b.affectationsForcees ?? [])].map((x) => x.cle);
-      const maxNum = Math.max(0, ...cles.map((c) => Number(c.replace("q", "")) || 0));
-      if (maxNum > compteurCle) compteurCle = maxNum;
+      rattraperCompteurCle([...(b.quotas ?? []), ...(b.affectationsForcees ?? [])].map((x) => x.cle));
     }
     return b;
   });
@@ -188,6 +192,113 @@ export function GenererPlanningForm({
       // sans conséquence, juste pas de restauration au prochain aller-retour.
     }
   }, [classeId, dateDebutSemaine, quotas, referentParDiscipline, affectationsForcees]);
+
+  // Brouillon serveur (BrouillonPlanification, partagé entre admins) pour la
+  // (classe, semaine) actuellement affichée, à la différence du brouillon
+  // sessionStorage ci-dessus qui ne survit que dans cet onglet. Affiché sous
+  // le sélecteur de date pour que l'admin sache qu'une saisie a déjà été
+  // reprise depuis le serveur.
+  const [brouillonServeur, setBrouillonServeur] = useState<{ modifieParNom: string; updatedAt: string } | null>(
+    null
+  );
+  // (classe, semaine) déjà interrogée côté serveur, pour ne relire qu'une
+  // fois par combinaison plutôt qu'à chaque frappe (voir dépendances de
+  // l'effet de sauvegarde plus bas).
+  const combinaisonHydrateeRef = useRef<string | null>(null);
+  // Tant que la lecture initiale du brouillon serveur n'est pas terminée
+  // pour la (classe, semaine) actuelle, l'effet de sauvegarde ci-dessous ne
+  // doit rien écrire : sur une connexion lente, la sauvegarde (déclenchée
+  // elle aussi dès le montage, quotas étant encore vide) pourrait sinon
+  // EFFACER le brouillon qu'on est justement en train de relire, avant même
+  // que la lecture n'ait eu le temps d'aboutir.
+  const [pretPourSauvegarde, setPretPourSauvegarde] = useState(false);
+
+  // Dès que la (classe, semaine) ciblée est connue, relit le brouillon
+  // serveur éventuel et l'applique — mais seulement si rien n'est déjà saisi
+  // localement (restauré depuis sessionStorage, ou tout juste commencé),
+  // pour ne jamais écraser une saisie en cours par une version serveur plus
+  // ancienne.
+  useEffect(() => {
+    if (!classeId || semaine === null) {
+      setPretPourSauvegarde(false);
+      return;
+    }
+    const cle = `${classeId}|${semaine}`;
+    if (combinaisonHydrateeRef.current === cle) {
+      setPretPourSauvegarde(true);
+      return;
+    }
+    combinaisonHydrateeRef.current = cle;
+    setPretPourSauvegarde(false);
+    (async () => {
+      try {
+        const res = await fetch(`/api/admin/planification/brouillon?classeId=${classeId}&semaine=${semaine}`);
+        if (!res.ok) return;
+        const b = await res.json();
+        if (!b) return;
+        rattraperCompteurCle([...(b.quotas ?? []), ...(b.affectationsForcees ?? [])].map((x: { cle: string }) => x.cle));
+        setQuotas((prev) => (prev.length > 0 ? prev : (b.quotas as Quota[])));
+        setReferentParDiscipline((prev) =>
+          Object.keys(prev).length > 0 ? prev : (b.referentParDiscipline as Record<string, string>)
+        );
+        setAffectationsForcees((prev) => (prev.length > 0 ? prev : (b.affectationsForcees as AffectationForcee[])));
+        setBrouillonServeur({ modifieParNom: b.modifieParNom, updatedAt: b.updatedAt });
+      } catch {
+        // Hors ligne ou microservice indisponible : la saisie reste
+        // possible, juste sans restauration depuis le serveur.
+      } finally {
+        setPretPourSauvegarde(true);
+      }
+    })();
+  }, [classeId, semaine]);
+
+  const debounceBrouillonServeurRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Répercute la saisie en cours vers BrouillonPlanification, avec un léger
+  // débounce pour ne pas déclencher une requête à chaque frappe. Un
+  // formulaire totalement vidé (ex. "Vider le planning") efface le brouillon
+  // serveur au lieu d'y enregistrer des tableaux vides, pour ne pas le faire
+  // ressurgir au prochain passage sur l'écran.
+  useEffect(() => {
+    if (!classeId || semaine === null || !pretPourSauvegarde) return;
+    if (debounceBrouillonServeurRef.current) clearTimeout(debounceBrouillonServeurRef.current);
+    debounceBrouillonServeurRef.current = setTimeout(() => {
+      (async () => {
+        try {
+          if (quotas.length === 0 && affectationsForcees.length === 0) {
+            await fetch(`/api/admin/planification/brouillon?classeId=${classeId}&semaine=${semaine}`, {
+              method: "DELETE",
+            });
+            setBrouillonServeur(null);
+            return;
+          }
+          if (!dateDebutSemaine) return;
+          const res = await fetch("/api/admin/planification/brouillon", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              classeId,
+              semaine,
+              dateDebutSemaine,
+              quotas,
+              referentParDiscipline,
+              affectationsForcees,
+            }),
+          });
+          if (res.ok) {
+            const b = await res.json();
+            setBrouillonServeur({ modifieParNom: b.modifieParNom, updatedAt: b.updatedAt });
+          }
+        } catch {
+          // Hors ligne : le brouillon sessionStorage ci-dessus suffit en
+          // attendant la prochaine sauvegarde réussie.
+        }
+      })();
+    }, 1500);
+    return () => {
+      if (debounceBrouillonServeurRef.current) clearTimeout(debounceBrouillonServeurRef.current);
+    };
+  }, [classeId, semaine, dateDebutSemaine, quotas, referentParDiscipline, affectationsForcees, pretPourSauvegarde]);
 
   const classe = classes.find((c) => c.id === classeId);
   const disciplines = classe?.disciplines ?? [];
@@ -456,6 +567,12 @@ export function GenererPlanningForm({
         try {
           sessionStorage.removeItem(BROUILLON_CLE);
         } catch {}
+        if (debounceBrouillonServeurRef.current) clearTimeout(debounceBrouillonServeurRef.current);
+        try {
+          await fetch(`/api/admin/planification/brouillon?classeId=${classeId}&semaine=${semaine}`, {
+            method: "DELETE",
+          });
+        } catch {}
         router.push(`/admin/planification/${classeId}/${semaine}`);
       } else if (job.statut === "INFAISABLE" || job.statut === "ECHEC") {
         if (intervalRef.current) clearInterval(intervalRef.current);
@@ -511,6 +628,13 @@ export function GenererPlanningForm({
         {semaine !== null && (
           <p style={{ color: "#777", fontSize: "0.9rem" }}>
             Semaine {semaine} (calculée automatiquement à partir de la date ci-dessus)
+          </p>
+        )}
+
+        {brouillonServeur && (
+          <p style={{ color: "#777", fontSize: "0.9rem" }}>
+            Brouillon enregistré — dernière saisie par {brouillonServeur.modifieParNom} le{" "}
+            {new Date(brouillonServeur.updatedAt).toLocaleString("fr-FR")}
           </p>
         )}
 

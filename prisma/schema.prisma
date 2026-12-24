@@ -82,6 +82,7 @@ model Classe {
   disciplines   ClasseDiscipline[]
   referents     ProfesseurReferent[]
   parametres    ParametreDiscipline[]
+  brouillonsPlanification BrouillonPlanification[]
 
   @@unique([nom, anneeScolaireId])
 }
@@ -386,6 +387,38 @@ model PlanificationJob {
   dateDebut   DateTime    @default(now())
   dateFin     DateTime?
   message     String?
+}
+
+// Sauvegarde serveur de la saisie en cours sur l'écran "Générer le
+// planning" (quotas, référents par discipline, affectations forcées) pour
+// une (classe, semaine) donnée, tant que la génération n'a pas réussi.
+// Contrairement au brouillon sessionStorage de GenererPlanningForm (propre à
+// un seul onglet de navigateur), celui-ci est partagé entre tous les admins :
+// utile si la saisie est interrompue (navigateur fermé, génération en échec)
+// et reprise plus tard, par la même personne ou une autre qui se connecte
+// ensuite. Une seule ligne par (classe, semaine) : la dernière saisie écrase
+// la précédente. Supprimée dès qu'une génération démarre avec succès (voir
+// POST /api/admin/planification/jobs et DELETE /api/admin/planification/brouillon).
+model BrouillonPlanification {
+  classeId         String
+  semaine          Int
+  dateDebutSemaine DateTime
+  // Mêmes formes que PlanificationJob.quotas / affectationsForcees, mais
+  // ici avec les clés React locales (cle) en plus : réhydraté tel quel côté
+  // formulaire, pas transmis au solveur (voir jobs/route.ts pour la forme
+  // réellement envoyée).
+  quotas                Json
+  referentParDiscipline Json     @default("{}")
+  affectationsForcees   Json     @default("[]")
+  // Nom de la dernière personne ayant enregistré ce brouillon (affichage
+  // seul) : simple instantané "Prénom Nom", sans relation vers Utilisateur,
+  // pour rester correct même si ce compte est supprimé par la suite.
+  modifieParNom String
+  updatedAt     DateTime @updatedAt
+
+  classe Classe @relation(fields: [classeId], references: [id], onDelete: Cascade)
+
+  @@id([classeId, semaine])
 }
 
 // ---------- Paramètres globaux de l'application ----------
