@@ -84,22 +84,46 @@ async function main() {
 
   // ---------- Utilisateurs (kholleurs / référents / élèves connectés) ----------
   const utilisateurs = await source.utilisateur.findMany();
-  const emailParId = new Map(); // sert aussi de "cet id a bien été copié" pour les tables suivantes
-  for (const u of utilisateurs) {
-    const rolesSansAdmin = u.roles.filter((r) => r !== "ADMIN");
-    if (rolesSansAdmin.length === 0) continue; // comptes admin-only ignorés (la démo a le sien)
+  const aCopier = utilisateurs
+    .map((u) => ({ ...u, rolesSansAdmin: u.roles.filter((r) => r !== "ADMIN") }))
+    .filter((u) => u.rolesSansAdmin.length > 0); // comptes admin-only ignorés (la démo a le sien)
 
-    // "demo." collé devant l'adresse réelle complète (domaine réel compris) :
-    // reste unique puisque Utilisateur.email est unique en base (@unique,
-    // voir schema.prisma), et donne une adresse qui n'existe pas (rejetée en
-    // cas d'envoi accidentel) sans avoir à inventer un nom de domaine à part.
+  // "demo." collé devant l'adresse réelle complète (domaine réel compris) :
+  // reste unique puisque Utilisateur.email est unique en base (@unique, voir
+  // schema.prisma), et donne une adresse qui n'existe pas (rejetée en cas
+  // d'envoi accidentel) sans avoir à inventer un nom de domaine à part.
+  const idSourceParEmailCible = new Map(aCopier.map((u) => [`demo.${u.email}`, u.id]));
+
+  // Vérifie AVANT d'écrire quoi que ce soit qu'aucun email cible n'est déjà
+  // pris en démo par un AUTRE compte (id différent) — un upsert par id
+  // échouerait sinon en cours de boucle (contrainte unique sur email),
+  // laissant les comptes déjà traités copiés et les suivants non traités :
+  // mieux vaut un échec net, avant toute écriture, avec le détail du conflit
+  // à nettoyer (reliquat d'un ancien schéma d'anonymisation ou d'un compte
+  // créé à la main directement en démo).
+  const existantes = await target.utilisateur.findMany({
+    where: { email: { in: [...idSourceParEmailCible.keys()] } },
+    select: { id: true, email: true },
+  });
+  const conflits = existantes.filter((e) => idSourceParEmailCible.get(e.email) !== e.id);
+  if (conflits.length > 0) {
+    throw new Error(
+      `${conflits.length} email(s) cible(s) déjà pris en démo par un compte différent du compte prod ` +
+        `correspondant — rien n'a été écrit pour les utilisateurs. Nettoyez ces comptes en démo avant de ` +
+        `relancer :\n` +
+        conflits.map((c) => `  - ${c.email} (id démo existant : ${c.id})`).join("\n")
+    );
+  }
+
+  const emailParId = new Map(); // sert aussi de "cet id a bien été copié" pour les tables suivantes
+  for (const u of aCopier) {
     const email = `demo.${u.email}`;
     emailParId.set(u.id, email);
 
     await target.utilisateur.upsert({
       where: { id: u.id },
-      update: { email, nom: u.nom, prenom: u.prenom, roles: rolesSansAdmin, password: motDePasseHash },
-      create: { id: u.id, email, nom: u.nom, prenom: u.prenom, roles: rolesSansAdmin, password: motDePasseHash },
+      update: { email, nom: u.nom, prenom: u.prenom, roles: u.rolesSansAdmin, password: motDePasseHash },
+      create: { id: u.id, email, nom: u.nom, prenom: u.prenom, roles: u.rolesSansAdmin, password: motDePasseHash },
     });
   }
   console.log(`${emailParId.size} utilisateur(s) (comptes admin-only exclus)`);
