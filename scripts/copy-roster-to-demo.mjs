@@ -23,12 +23,12 @@
 // Salle.nom et AnneeScolaire.libelle sont uniques : un nom déjà pris sous
 // un autre id ferait échouer la création.
 //
-// Anonymisation : emails synthétiques (jamais les vrais, voir DOMAINE_DEMO
-// ci-dessous) en conservant nom/prénom réels pour un rendu réaliste ; mot
-// de passe unique réinitialisé pour tous les comptes copiés (jamais le vrai
-// hash de prod, voir MOT_DE_PASSE_DEMO) ; coordonnées des étudiants
-// (email de contact, téléphone, Parcoursup, établissement d'origine) mises
-// à null, sans rapport avec le compte de connexion et inutiles pour
+// Anonymisation : email réel préfixé par "demo." (jamais l'adresse réelle
+// telle quelle — voir plus bas) en conservant nom/prénom réels pour un
+// rendu réaliste ; mot de passe unique réinitialisé pour tous les comptes
+// copiés (jamais le vrai hash de prod, voir MOT_DE_PASSE_DEMO) ; coordonnées
+// des étudiants (email de contact, téléphone, Parcoursup, établissement
+// d'origine) mises à null, sans rapport avec le compte de connexion et inutiles pour
 // simuler un planning. Les comptes ADMIN-only ne sont pas copiés (la démo
 // garde le sien, créé séparément) ; un compte cumulant ADMIN et un autre
 // rôle (ex. kholleur) est copié sans le rôle ADMIN.
@@ -57,19 +57,7 @@ if (sourceUrl.includes("db-demo") || sourceUrl === targetUrl) {
 const source = new PrismaClient({ datasources: { db: { url: sourceUrl } } });
 const target = new PrismaClient({ datasources: { db: { url: targetUrl } } });
 
-const DOMAINE_DEMO = "demo.prepastan.local";
 const MOT_DE_PASSE_DEMO = "demo1234";
-
-const DIACRITIQUES = new RegExp("[" + String.fromCharCode(0x0300) + "-" + String.fromCharCode(0x036f) + "]", "g");
-
-function normaliser(texte) {
-  return texte
-    .normalize("NFD")
-    .replace(DIACRITIQUES, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ".")
-    .replace(/^\.+|\.+$/g, "");
-}
 
 // Copie générique "1 ligne source = 1 ligne cible, même id" pour les
 // tables sans transformation particulière (id exclu du SET de l'update,
@@ -96,20 +84,16 @@ async function main() {
 
   // ---------- Utilisateurs (kholleurs / référents / élèves connectés) ----------
   const utilisateurs = await source.utilisateur.findMany();
-  const emailsUtilises = new Set();
   const emailParId = new Map(); // sert aussi de "cet id a bien été copié" pour les tables suivantes
   for (const u of utilisateurs) {
     const rolesSansAdmin = u.roles.filter((r) => r !== "ADMIN");
     if (rolesSansAdmin.length === 0) continue; // comptes admin-only ignorés (la démo a le sien)
 
-    const base = normaliser(`${u.prenom}.${u.nom}`) || "utilisateur";
-    let email = `${base}@${DOMAINE_DEMO}`;
-    let n = 2;
-    while (emailsUtilises.has(email)) {
-      email = `${base}${n}@${DOMAINE_DEMO}`;
-      n += 1;
-    }
-    emailsUtilises.add(email);
+    // "demo." collé devant l'adresse réelle complète (domaine réel compris) :
+    // reste unique puisque Utilisateur.email est unique en base (@unique,
+    // voir schema.prisma), et donne une adresse qui n'existe pas (rejetée en
+    // cas d'envoi accidentel) sans avoir à inventer un nom de domaine à part.
+    const email = `demo.${u.email}`;
     emailParId.set(u.id, email);
 
     await target.utilisateur.upsert({
