@@ -30,6 +30,12 @@
 // elles sont upsertées par leur clé naturelle plutôt que par id, et un
 // éventuel reliquat sous un id différent est simplement mis à jour en place.
 //
+// Salle est en plus purgée (pas seulement copiée) : toute salle présente en
+// démo mais absente de la prod est supprimée, pour que la démo n'ait QUE
+// les salles de prod — sauf si elle est déjà utilisée par un créneau
+// existant en démo (clé étrangère), auquel cas elle est conservée et
+// signalée plutôt que de faire échouer le script.
+//
 // Anonymisation : email réel préfixé par "demo." (jamais l'adresse réelle
 // telle quelle — voir plus bas) en conservant nom/prénom réels pour un
 // rendu réaliste ; mot de passe unique réinitialisé pour tous les comptes
@@ -135,6 +141,32 @@ async function main() {
 
   const salles = await source.salle.findMany();
   console.log(`${await copierParId(target.salle, salles, ["nom"], "salle")} salle(s)`);
+
+  // La démo ne doit contenir QUE les salles de prod (pas de salle "démo
+  // only" créée à la main ou issue d'un ancien jeu de données) : supprime
+  // toute salle en démo dont l'id ne correspond à aucune salle source.
+  // Celles déjà utilisées par un créneau existant en démo ne peuvent pas
+  // être supprimées (clé étrangère Creneau.salleId) — signalées plutôt que
+  // de faire échouer tout le script pour autant.
+  const idsSallesProd = salles.map((s) => s.id);
+  const sallesDemoSeules = await target.salle.findMany({ where: { id: { notIn: idsSallesProd } } });
+  let nbSallesSupprimees = 0;
+  const sallesNonSupprimees = [];
+  for (const s of sallesDemoSeules) {
+    try {
+      await target.salle.delete({ where: { id: s.id } });
+      nbSallesSupprimees += 1;
+    } catch {
+      sallesNonSupprimees.push(s.nom);
+    }
+  }
+  console.log(`${nbSallesSupprimees} salle(s) démo-only supprimée(s)`);
+  if (sallesNonSupprimees.length > 0) {
+    console.log(
+      `  (${sallesNonSupprimees.length} salle(s) démo-only conservée(s) car déjà utilisée(s) par un créneau ` +
+        `en démo : ${sallesNonSupprimees.join(", ")})`
+    );
+  }
 
   // ---------- Utilisateurs (kholleurs / référents / élèves connectés) ----------
   const utilisateurs = await source.utilisateur.findMany();
