@@ -3,14 +3,33 @@ import { requirePageSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PlanningReview } from "@/components/admin/PlanningReview";
 
-// Numéro de salle extrait de son nom (ex. "Salle 101" -> 101), pour un tri
-// numérique plutôt qu'alphabétique (qui mettrait "Salle 2" après "Salle
-// 10") — voir le tri ci-dessous. Une salle sans numéro dans son nom (jamais
-// le cas aujourd'hui, mais sans garantie en base) retombe en fin de liste
-// plutôt que de faire planter le tri.
-function numeroSalle(nom: string): number {
-  const correspondance = nom.match(/\d+/);
-  return correspondance ? Number(correspondance[0]) : Number.POSITIVE_INFINITY;
+// Tri "naturel" du nom de salle : découpe en segments alternant texte et
+// nombre ("Salle L2" -> ["Salle L", "2"]) et compare segment par segment,
+// numériquement quand les deux côtés sont des nombres, textuellement sinon.
+// Un simple "premier nombre trouvé dans le nom" (ancienne version) faisait
+// collisionner deux salles différentes dès qu'elles partageaient un même
+// chiffre (ex. "Salle L2" et "Parloir 2" valaient toutes les deux 2) : le
+// tri retombait alors sur l'heure comme critère suivant, entremêlant les
+// khôlleurs de salles pourtant distinctes. Ce découpage évite la collision
+// (les segments textuels "Salle L" et "Parloir " diffèrent) tout en gardant
+// l'intérêt du tri numérique au sein d'une même famille de noms ("Salle 2"
+// avant "Salle 10", pas l'inverse comme en tri alphabétique pur).
+function comparerSalles(nomA: string, nomB: string): number {
+  const segmentsA = nomA.match(/\d+|\D+/g) ?? [];
+  const segmentsB = nomB.match(/\d+|\D+/g) ?? [];
+  const longueur = Math.max(segmentsA.length, segmentsB.length);
+  for (let i = 0; i < longueur; i++) {
+    const segA = segmentsA[i] ?? "";
+    const segB = segmentsB[i] ?? "";
+    if (segA === segB) continue;
+    const nombreA = Number(segA);
+    const nombreB = Number(segB);
+    if (segA !== "" && segB !== "" && !Number.isNaN(nombreA) && !Number.isNaN(nombreB)) {
+      return nombreA - nombreB;
+    }
+    return segA.localeCompare(segB);
+  }
+  return 0;
 }
 
 export default async function PlanningReviewPage({
@@ -103,7 +122,7 @@ export default async function PlanningReviewPage({
     .sort(
       (a, b) =>
         a.jour.localeCompare(b.jour) ||
-        numeroSalle(a.salleNom) - numeroSalle(b.salleNom) ||
+        comparerSalles(a.salleNom, b.salleNom) ||
         a.heureDebut.localeCompare(b.heureDebut) ||
         a.discipline.localeCompare(b.discipline) ||
         a.kholleurNom.localeCompare(b.kholleurNom)
